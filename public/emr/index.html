@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="description" content="Private clinical records for Dr. Prithvi Nath Singh.">
+  <title>Prithvi Private EMR</title>
+  <link rel="manifest" href="/emr/manifest.json">
+  <link rel="icon" href="/Images/logo.png">
+  <link rel="stylesheet" href="/emr/style.css">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="/emr/config.js"></script>
+  <script src="/emr/emr.js" defer></script>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 antialiased">
+  <header id="topbar" class="hidden border-b border-slate-200 bg-white">
+    <div class="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
+      <a href="/emr/" class="flex min-w-0 items-center gap-3 text-inherit no-underline" aria-label="Prithvi Private EMR home">
+        <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-700 text-white"><i data-lucide="brain"></i></span>
+        <span class="min-w-0">
+          <span class="block truncate text-sm font-bold leading-tight">Prithvi Private EMR</span>
+          <span class="block truncate text-xs text-slate-500">Dr. Prithvi Nath Singh</span>
+        </span>
+      </a>
+      <div class="flex shrink-0 items-center gap-2">
+        <button id="install-button" class="hidden min-h-11 items-center gap-2 rounded-lg border border-teal-700 px-3 text-sm font-semibold text-teal-800 hover:bg-teal-50" type="button"><i data-lucide="download"></i><span>Install App</span></button>
+        <button id="settings-button" class="hidden min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100" type="button"><i data-lucide="settings-2"></i><span class="hidden sm:inline">Settings</span></button>
+        <button id="lock-button" class="hidden min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100" type="button"><i data-lucide="lock-keyhole"></i><span>Lock</span></button>
+      </div>
+    </div>
+  </header>
+  <main id="app" class="mx-auto min-h-[calc(100vh-4rem)] max-w-7xl px-4 py-6 sm:px-6 sm:py-8" aria-live="polite"></main>
+  <div id="modal-root"></div>
+  <div id="toast-root" class="fixed inset-x-4 bottom-4 z-[100] mx-auto max-w-md space-y-2" aria-live="assertive"></div>
+</body>
+</html>

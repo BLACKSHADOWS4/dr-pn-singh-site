@@ -1,0 +1,24 @@
+{
+  "name": "Prithvi Private EMR",
+  "short_name": "Private EMR",
+  "start_url": "/emr/",
+  "scope": "/emr/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f766e",
+  "description": "Private clinical records for Dr. Prithvi Nath Singh.",
+  "icons": [
+    {
+      "src": "/Images/logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/Images/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
