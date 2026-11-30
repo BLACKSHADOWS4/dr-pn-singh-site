@@ -1,0 +1,941 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Online Prescription | Dr. Prithvi Nath Singh</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: #f1f5f9;
+    color: #0f172a;
+  }
+
+  /* ===== TOP ACTION BAR (Hidden in Print) ===== */
+  .top-bar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: #0f172a;
+    color: #fff;
+    padding: 12px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .top-bar h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+  .top-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    border: none;
+    border-radius: 8px;
+    padding: 9px 14px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: none;
+  }
+  .btn-pdf { background: #2563eb; color: #fff; }
+  .btn-wa { background: #16a34a; color: #fff; }
+  .btn-back { background: #334155; color: #fff; }
+  .btn-add { background: #0f766e; color: #fff; width: 100%; justify-content: center; padding: 11px; margin-top: 8px; }
+
+  /* ===== WORKSPACE LAYOUT ===== */
+  .workspace {
+    max-width: 1380px;
+    margin: 18px auto;
+    padding: 0 14px 40px;
+    display: grid;
+    grid-template-columns: 440px 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 1080px) {
+    .workspace { grid-template-columns: 1fr; }
+  }
+
+  /* ===== EDITOR PANEL (Hidden in Print) ===== */
+  .editor-panel {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 16px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+  }
+  .section-title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #0f766e;
+    margin: 14px 0 8px;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 4px;
+  }
+  .section-title:first-child { margin-top: 0; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .field { margin-bottom: 8px; }
+  .field label { display: block; font-size: 0.78rem; font-weight: 600; color: #475569; margin-bottom: 3px; }
+  .field input, .field textarea, .field select {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-family: inherit;
+  }
+  .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 5px 0 8px; }
+  .chip {
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    color: #1e293b;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .chip.active { background: #0f766e; color: #fff; border-color: #0f766e; }
+
+  .med-list-editor { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .med-chip-item {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 8px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.84rem;
+  }
+  .med-chip-item button {
+    background: #fee2e2;
+    color: #b91c1c;
+    border: none;
+    border-radius: 6px;
+    padding: 4px 8px;
+    cursor: pointer;
+    font-weight: 700;
+  }
+
+  /* ===== EXACT A4 PRESCRIPTION PAD PREVIEW ===== */
+  .preview-wrap {
+    display: flex;
+    justify-content: center;
+    overflow-x: auto;
+  }
+  .rx-sheet {
+    width: 210mm;
+    min-height: 297mm;
+    background: #ffffff;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    color: #1e293b;
+    padding: 10mm 10mm 8mm;
+  }
+
+  /* Terracotta Header Matching Physical Pad */
+  .pad-header {
+    background: #d17a56;
+    border-radius: 26px;
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    color: #fff;
+  }
+  .pad-logo-wrap {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+  }
+  .pad-logo-wrap img {
+    width: 68px;
+    height: 68px;
+    object-fit: contain;
+    background: rgba(255,255,255,0.14);
+    border-radius: 50%;
+    padding: 4px;
+  }
+  .pad-clinic-title {
+    text-align: center;
+    flex: 1;
+  }
+  .pad-clinic-title h2 {
+    margin: 0;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 1.48rem;
+    letter-spacing: 0.6px;
+    line-height: 1.2;
+    font-weight: 700;
+  }
+  .pad-clinic-title span {
+    display: block;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 1.32rem;
+    letter-spacing: 1px;
+    margin-top: 2px;
+  }
+  .doc-box {
+    background: #ffffff;
+    color: #2b2144;
+    border: 2px solid #4a3569;
+    border-radius: 14px;
+    padding: 8px 14px;
+    text-align: center;
+    min-width: 245px;
+  }
+  .doc-box h3 {
+    margin: 0;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 1.22rem;
+    color: #2b2144;
+  }
+  .doc-box p {
+    margin: 2px 0 0;
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 1.28;
+    color: #312554;
+  }
+  .doc-box .reg-line {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #475569;
+    margin-top: 2px;
+  }
+
+  .tele-strip {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1.8px solid #2b2144;
+    padding: 6px 2px 4px;
+    margin-top: 6px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #2b2144;
+  }
+  .tele-badge {
+    background: #eff6ff;
+    color: #1e40af;
+    border: 1px solid #bfdbfe;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    letter-spacing: 0.4px;
+  }
+
+  /* Body Grid Matching Physical Pad */
+  .pad-body {
+    display: grid;
+    grid-template-columns: 185px 1fr;
+    flex: 1;
+    border-bottom: 1.8px solid #2b2144;
+  }
+
+  /* Left Sidebar */
+  .pad-left {
+    border-right: 1.8px solid #2b2144;
+    padding: 10px 8px 8px 2px;
+    display: flex;
+    flex-direction: column;
+  }
+  .vitals-box {
+    font-size: 0.84rem;
+    color: #2b2144;
+    line-height: 1.9;
+    margin-bottom: 10px;
+    padding-left: 6px;
+  }
+  .vitals-box strong { font-weight: 700; }
+  .hindi-head {
+    background: #d17a56;
+    color: #2b2144;
+    font-weight: 800;
+    text-align: center;
+    padding: 5px 6px;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    margin-bottom: 8px;
+  }
+  .hindi-list {
+    list-style: none;
+    padding: 0 2px;
+    margin: 0;
+    font-size: 0.77rem;
+    line-height: 1.48;
+    color: #2b2144;
+    font-weight: 600;
+  }
+  .hindi-list li {
+    position: relative;
+    padding-left: 12px;
+    margin-bottom: 3px;
+  }
+  .hindi-list li::before {
+    content: "•";
+    position: absolute;
+    left: 0;
+    color: #2b2144;
+    font-weight: 900;
+  }
+
+  /* Right Main Prescription Area */
+  .pad-right {
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  .patient-meta {
+    display: grid;
+    grid-template-columns: 1.45fr 1fr;
+    border-bottom: 1.8px solid #2b2144;
+    font-size: 0.86rem;
+    color: #2b2144;
+  }
+  .meta-col {
+    padding: 8px 10px;
+    line-height: 1.7;
+  }
+  .meta-col:first-child {
+    border-right: 1.8px solid #2b2144;
+  }
+  .meta-val {
+    font-weight: 700;
+    color: #0f172a;
+    border-bottom: 1px dotted #94a3b8;
+    padding: 0 4px;
+  }
+
+  .rx-content {
+    padding: 12px 16px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  .rx-symbol {
+    font-family: Georgia, serif;
+    font-size: 2.1rem;
+    font-weight: 700;
+    color: #2b2144;
+    line-height: 1;
+    margin-bottom: 8px;
+  }
+  .clinical-block {
+    margin-bottom: 12px;
+    font-size: 0.88rem;
+    color: #1e293b;
+    background: #f8fafc;
+    border-left: 3px solid #d17a56;
+    padding: 6px 10px;
+  }
+  .rx-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 4px;
+    font-size: 0.9rem;
+  }
+  .rx-table th {
+    text-align: left;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    color: #475569;
+    border-bottom: 1.5px solid #cbd5e1;
+    padding: 6px 4px;
+  }
+  .rx-table td {
+    padding: 9px 4px;
+    border-bottom: 1px dashed #cbd5e1;
+    vertical-align: top;
+  }
+  .med-name-cell { font-weight: 700; color: #0f172a; font-size: 0.94rem; }
+  .med-sub-cell { font-size: 0.8rem; color: #475569; margin-top: 2px; }
+
+  .advice-box {
+    margin-top: 14px;
+    font-size: 0.88rem;
+    line-height: 1.5;
+  }
+  .followup-box {
+    margin-top: 12px;
+    display: inline-block;
+    background: #fff7ed;
+    border: 1px solid #fdba74;
+    color: #9a3412;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 0.88rem;
+    font-weight: 700;
+  }
+
+  /* Signature & Stamp Block */
+  .sign-stamp-area {
+    margin-top: auto;
+    padding-top: 20px;
+    display: flex;
+    justify-content: flex-end;
+    align-items: flex-end;
+    gap: 18px;
+  }
+  .stamp-img {
+    height: 74px;
+    width: auto;
+    object-fit: contain;
+    mix-blend-mode: multiply;
+    opacity: 0.9;
+  }
+  .sign-block {
+    text-align: center;
+    min-width: 170px;
+  }
+  .sign-img {
+    height: 58px;
+    width: auto;
+    object-fit: contain;
+    mix-blend-mode: multiply;
+    filter: contrast(1.35) brightness(1.08);
+    display: block;
+    margin: 0 auto 2px;
+  }
+  .sign-caption {
+    border-top: 1px solid #475569;
+    padding-top: 3px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #2b2144;
+  }
+
+  /* Footer Matching Physical Pad */
+  .pad-footer {
+    text-align: center;
+    padding-top: 7px;
+    color: #2b2144;
+    line-height: 1.45;
+  }
+  .pad-footer .warn-hi {
+    font-size: 0.86rem;
+    font-weight: 800;
+    border-bottom: 1.5px solid #2b2144;
+    padding-bottom: 4px;
+    margin-bottom: 5px;
+  }
+  .pad-footer .addr-hi {
+    font-size: 0.84rem;
+    font-weight: 700;
+  }
+  .pad-footer .legal-note {
+    font-size: 0.82rem;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    margin-top: 3px;
+  }
+
+  /* ===== PRINT RULES (CRISP 1-PAGE A4 PDF) ===== */
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+  @media print {
+    body {
+      background: #fff !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .top-bar, .editor-panel { display: none !important; }
+    .workspace {
+      display: block !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      max-width: none !important;
+    }
+    .preview-wrap { overflow: visible !important; display: block !important; }
+    .rx-sheet {
+      box-shadow: none !important;
+      width: 210mm !important;
+      min-height: 297mm !important;
+      margin: 0 !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <h1><i class="fa-solid fa-file-prescription"></i> Digital Online Prescription</h1>
+  <div class="top-actions">
+    <a href="/admin.html" class="btn btn-back"><i class="fa-solid fa-arrow-left"></i> Dashboard</a>
+    <button type="button" class="btn btn-pdf" onclick="savePdf()"><i class="fa-solid fa-print"></i> Save / Print PDF</button>
+    <button type="button" class="btn btn-wa" onclick="openWhatsAppShare()"><i class="fa-brands fa-whatsapp"></i> Send on WhatsApp</button>
+  </div>
+</div>
+
+<div class="workspace">
+  <!-- LEFT: FAST TAP-BASED EDITOR -->
+  <div class="editor-panel">
+    <div class="section-title">1. Patient Details (Auto-filled from Dashboard)</div>
+    <div class="grid-2">
+      <div class="field">
+        <label>Patient Name</label>
+        <input id="inName" placeholder="Full Name" oninput="syncPreview()">
+      </div>
+      <div class="field">
+        <label>Mobile Number</label>
+        <input id="inPhone" placeholder="+91..." oninput="syncPreview()">
+      </div>
+    </div>
+    <div class="grid-3">
+      <div class="field">
+        <label>Age</label>
+        <input id="inAge" placeholder="e.g. 28 Yrs" oninput="syncPreview()">
+      </div>
+      <div class="field">
+        <label>Sex</label>
+        <select id="inSex" onchange="syncPreview()">
+          <option value="">Select</option>
+          <option value="M">Male</option>
+          <option value="F">Female</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Date</label>
+        <input type="date" id="inDate" onchange="syncPreview()">
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="field">
+        <label>Address (City / Area)</label>
+        <input id="inAddress" placeholder="e.g. Gorakhpur" oninput="syncPreview()">
+      </div>
+      <div class="field">
+        <label>Patient / Token No.</label>
+        <input id="inPatientNo" placeholder="#01" oninput="syncPreview()">
+      </div>
+    </div>
+
+    <div class="section-title">2. Vitals & Complaints (Optional)</div>
+    <div class="grid-3">
+      <div class="field"><label>BP</label><input id="inBp" placeholder="120/80" oninput="syncPreview()"></div>
+      <div class="field"><label>PR</label><input id="inPr" placeholder="76/min" oninput="syncPreview()"></div>
+      <div class="field"><label>TEMP</label><input id="inTemp" placeholder="98.4°F" oninput="syncPreview()"></div>
+    </div>
+    <div class="field">
+      <label>Chief Complaints / Diagnosis</label>
+      <input id="inComplaints" placeholder="e.g. Anxiety, Sleep disturbance, Headache" oninput="syncPreview()">
+    </div>
+
+    <div class="section-title">3. Add Medicines (1-Tap Fast Entry)</div>
+    <div class="field">
+      <label>Medicine Name & Strength (Auto-remembers typed medicines)</label>
+      <input id="medName" list="savedMedsList" placeholder="e.g. Tab. Escitalopram 10mg">
+      <datalist id="savedMedsList"></datalist>
+    </div>
+
+    <div class="field">
+      <label>Dose (Tap or edit)</label>
+      <div class="chip-row" id="doseChips">
+        <button type="button" class="chip" onclick="pickChip('medDose', '1-0-0', this)">1-0-0</button>
+        <button type="button" class="chip" onclick="pickChip('medDose', '0-0-1', this)">0-0-1</button>
+        <button type="button" class="chip" onclick="pickChip('medDose', '1-0-1', this)">1-0-1</button>
+        <button type="button" class="chip" onclick="pickChip('medDose', '1-1-1', this)">1-1-1</button>
+        <button type="button" class="chip" onclick="pickChip('medDose', '½-0-0', this)">½-0-0</button>
+        <button type="button" class="chip" onclick="pickChip('medDose', '0-0-½', this)">0-0-½</button>
+        <button type="button" class="chip" onclick="pickChip('medDose', 'SOS', this)">SOS</button>
+      </div>
+      <input id="medDose" placeholder="Custom dose (e.g. 0-0-1)">
+    </div>
+
+    <div class="field">
+      <label>When to Take (Tap or edit)</label>
+      <div class="chip-row" id="timingChips">
+        <button type="button" class="chip" onclick="pickChip('medTiming', 'After Food', this)">After Food</button>
+        <button type="button" class="chip" onclick="pickChip('medTiming', 'Before Food', this)">Before Food</button>
+        <button type="button" class="chip" onclick="pickChip('medTiming', 'At Night (HS)', this)">At Night (HS)</button>
+        <button type="button" class="chip" onclick="pickChip('medTiming', 'Empty Stomach', this)">Empty Stomach</button>
+      </div>
+      <input id="medTiming" placeholder="e.g. After Dinner / खाना खाने के बाद">
+    </div>
+
+    <div class="field">
+      <label>Duration (Tap or edit)</label>
+      <div class="chip-row" id="durChips">
+        <button type="button" class="chip" onclick="pickChip('medDuration', '7 Days', this)">7 Days</button>
+        <button type="button" class="chip" onclick="pickChip('medDuration', '10 Days', this)">10 Days</button>
+        <button type="button" class="chip" onclick="pickChip('medDuration', '15 Days', this)">15 Days</button>
+        <button type="button" class="chip" onclick="pickChip('medDuration', '1 Month', this)">1 Month</button>
+      </div>
+      <input id="medDuration" placeholder="e.g. 15 Days">
+    </div>
+
+    <button type="button" class="btn btn-add" onclick="addMedicine()">
+      <i class="fa-solid fa-plus"></i> Add Medicine to Prescription
+    </button>
+
+    <div class="med-list-editor" id="medListEditor"></div>
+
+    <div class="section-title">4. Advice & Follow-up</div>
+    <div class="field">
+      <label>Advice / Instructions</label>
+      <textarea id="inAdvice" rows="2" placeholder="e.g. Regular sleep routine, avoid caffeine at night" oninput="syncPreview()"></textarea>
+    </div>
+    <div class="field">
+      <label>Next Follow-up Date (1-Tap)</label>
+      <div class="chip-row">
+        <button type="button" class="chip" onclick="setFollowupDays(7)">+7 Days</button>
+        <button type="button" class="chip" onclick="setFollowupDays(15)">+15 Days</button>
+        <button type="button" class="chip" onclick="setFollowupDays(30)">+1 Month</button>
+        <button type="button" class="chip" onclick="clearFollowup()">Clear</button>
+      </div>
+      <input type="date" id="inFollowup" onchange="syncPreview()">
+    </div>
+  </div>
+
+  <!-- RIGHT: EXACT A4 PRINTABLE PRESCRIPTION -->
+  <div class="preview-wrap">
+    <div class="rx-sheet" id="rxSheet">
+      <!-- Header -->
+      <div class="pad-header">
+        <div class="pad-logo-wrap">
+          <img src="/Images/logo.png" alt="Clinic Logo" onerror="this.style.display='none'">
+          <div class="pad-clinic-title">
+            <h2>NEURO-PSYCHIATRY</h2>
+            <span>CLINIC</span>
+          </div>
+        </div>
+        <div class="doc-box">
+          <h3>Dr. Prithvi Nath Singh</h3>
+          <p>MBBS, MD (Neuropsychiatry)<br>Consultant Neuropsychiatrist<br>Ex-SR (Institute of Mental Health, Agra)</p>
+          <div class="reg-line" id="outRegNo" style="display:none;"></div>
+        </div>
+      </div>
+
+      <!-- Telemedicine Strip -->
+      <div class="tele-strip">
+        <span class="tele-badge">ONLINE / TELEMEDICINE CONSULTATION</span>
+        <span id="outPatientNoStrip"></span>
+      </div>
+
+      <!-- Main Body -->
+      <div class="pad-body">
+        <!-- Left Column -->
+        <div class="pad-left">
+          <div class="vitals-box">
+            <div><strong>BP-</strong> <span id="outBp"></span></div>
+            <div><strong>PR-</strong> <span id="outPr"></span></div>
+            <div><strong>TEMP-</strong> <span id="outTemp"></span></div>
+          </div>
+          <div class="hindi-head">निम्न रोगों के विशेषज्ञ</div>
+          <ul class="hindi-list">
+            <li>तनाव, चिड़चिड़ापन</li>
+            <li>नकारात्मक विचार</li>
+            <li>मन में उदासीपन</li>
+            <li>नींद की परेशानी– नींद न आना, नींद का बार-बार टूट जाना</li>
+            <li>सैक्स संबंधित समस्या</li>
+            <li>नशे की लत</li>
+            <li>सिरदर्द, चक्कर आना</li>
+            <li>मिर्गी (दौरे आना)</li>
+            <li>याददाश्त की कमी</li>
+            <li>मस्तिष्क एवं नसों की अन्य सभी बीमारियाँ</li>
+            <li>अचानक बेहोशी</li>
+            <li>बेचैनी, डर लगना</li>
+            <li>बार बार एक ही विचार या कोई काम करना</li>
+            <li>कानों में आवाजें आना</li>
+            <li>अधिक तेजी में रहना</li>
+            <li>बुद्धि में कमी</li>
+            <li>बच्चों में अत्यधिक चंचलता होना</li>
+            <li>शरीर में दर्द होना</li>
+            <li>शरीर में कंपन होना</li>
+          </ul>
+        </div>
+
+        <!-- Right Column -->
+        <div class="pad-right">
+          <div class="patient-meta">
+            <div class="meta-col">
+              <div>Patient's Name: <span class="meta-val" id="outName">—</span></div>
+              <div>Address: <span class="meta-val" id="outAddress">—</span></div>
+              <div>Mobile: <span class="meta-val" id="outPhone">—</span></div>
+            </div>
+            <div class="meta-col">
+              <div>Age/Sex: <span class="meta-val" id="outAgeSex">—</span></div>
+              <div>Date: <span class="meta-val" id="outDate">—</span></div>
+            </div>
+          </div>
+
+          <div class="rx-content">
+            <div class="rx-symbol">℞</div>
+
+            <div class="clinical-block" id="outComplaintsWrap" style="display:none;">
+              <strong>Clinical Notes / Diagnosis:</strong> <span id="outComplaints"></span>
+            </div>
+
+            <table class="rx-table" id="outMedTable" style="display:none;">
+              <thead>
+                <tr>
+                  <th style="width:45%;">Medicine</th>
+                  <th style="width:18%;">Dose</th>
+                  <th style="width:22%;">Use / Timing</th>
+                  <th style="width:15%;">Duration</th>
+                </tr>
+              </thead>
+              <tbody id="outMedBody"></tbody>
+            </table>
+
+            <div class="advice-box" id="outAdviceWrap" style="display:none;">
+              <strong>Advice:</strong> <span id="outAdvice"></span>
+            </div>
+
+            <div id="outFollowupWrap" style="display:none;">
+              <div class="followup-box">
+                Next Follow-up: <span id="outFollowup"></span>
+              </div>
+            </div>
+
+            <!-- Signature & Stamp -->
+            <div class="sign-stamp-area">
+              <img src="/Images/stamp.png" alt="Clinic Stamp" class="stamp-img" onerror="this.style.display='none'">
+              <div class="sign-block">
+                <img src="/Images/signature.png" alt="Doctor Signature" class="sign-img" onerror="this.style.display='none'">
+                <div class="sign-caption">Dr. Prithvi Nath Singh<br><span style="font-weight:500;font-size:0.72rem;">MBBS, MD (Neuropsychiatry)</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="pad-footer">
+        <div class="warn-hi">विशेष नोट: परामर्श के बिना दवाइयों को कम, ज़्यादा या बंद करना नुकसानदायी हो सकता है।</div>
+        <div class="addr-hi">पता : C190, बिलंदपुर न्यू कालोनी, प्लेटिनम MRI सेंटर के पूरब दिशा में, गोरखपुर। &nbsp;|&nbsp; मोबाइल : +91 87659 04948</div>
+        <div class="legal-note">NOT VALID FOR MEDICOLEGAL PURPOSE</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ==========================================
+  // CONFIG: ADD DOCTOR REGISTRATION NO. HERE
+  // ==========================================
+  const DOCTOR_REG_NO = ''; // e.g. 'UPMC Reg. No.: 12345' (jab mil jaye tab yahan daal dein)
+
+  let medicines = [];
+
+  function getTodayIst() {
+    return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  }
+
+  function formatNiceDate(iso) {
+    if (!iso) return '—';
+    const p = iso.split('-');
+    if (p.length !== 3) return iso;
+    const d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  }
+
+  function loadSavedMeds() {
+    let saved = [];
+    try { saved = JSON.parse(localStorage.getItem('drpn_saved_meds') || '[]'); } catch (e) {}
+    const dl = document.getElementById('savedMedsList');
+    dl.innerHTML = saved.map(m => `<option value="${m.replace(/"/g, '&quot;')}">`).join('');
+  }
+
+  function rememberMedName(name) {
+    if (!name) return;
+    let saved = [];
+    try { saved = JSON.parse(localStorage.getItem('drpn_saved_meds') || '[]'); } catch (e) {}
+    if (!saved.includes(name)) {
+      saved.unshift(name);
+      if (saved.length > 150) saved.pop();
+      try { localStorage.setItem('drpn_saved_meds', JSON.stringify(saved)); } catch (e) {}
+      loadSavedMeds();
+    }
+  }
+
+  function pickChip(inputId, value, btn) {
+    document.getElementById(inputId).value = value;
+    const parent = btn.parentElement;
+    parent.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+  }
+
+  function addMedicine() {
+    const name = document.getElementById('medName').value.trim();
+    const dose = document.getElementById('medDose').value.trim();
+    const timing = document.getElementById('medTiming').value.trim();
+    const duration = document.getElementById('medDuration').value.trim();
+
+    if (!name) {
+      alert('Please enter medicine name.');
+      document.getElementById('medName').focus();
+      return;
+    }
+
+    rememberMedName(name);
+    medicines.push({ name, dose: dose || '—', timing: timing || '—', duration: duration || '—' });
+
+    document.getElementById('medName').value = '';
+    document.getElementById('medDose').value = '';
+    document.getElementById('medTiming').value = '';
+    document.getElementById('medDuration').value = '';
+    document.querySelectorAll('#doseChips .chip, #timingChips .chip, #durChips .chip').forEach(c => c.classList.remove('active'));
+    document.getElementById('medName').focus();
+
+    renderMedicines();
+  }
+
+  function removeMedicine(idx) {
+    medicines.splice(idx, 1);
+    renderMedicines();
+  }
+
+  function esc(str) {
+    return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function renderMedicines() {
+    const ed = document.getElementById('medListEditor');
+    ed.innerHTML = medicines.map((m, i) => `
+      <div class="med-chip-item">
+        <div>
+          <strong>${i + 1}. ${esc(m.name)}</strong><br>
+          <span style="color:#64748b;font-size:0.78rem;">${esc(m.dose)} | ${esc(m.timing)} | ${esc(m.duration)}</span>
+        </div>
+        <button type="button" onclick="removeMedicine(${i})">✕</button>
+      </div>
+    `).join('');
+
+    const tbl = document.getElementById('outMedTable');
+    const body = document.getElementById('outMedBody');
+    if (medicines.length === 0) {
+      tbl.style.display = 'none';
+      body.innerHTML = '';
+    } else {
+      tbl.style.display = 'table';
+      body.innerHTML = medicines.map((m, i) => `
+        <tr>
+          <td class="med-name-cell">${i + 1}. ${esc(m.name)}</td>
+          <td><strong>${esc(m.dose)}</strong></td>
+          <td>${esc(m.timing)}</td>
+          <td>${esc(m.duration)}</td>
+        </tr>
+      `).join('');
+    }
+  }
+
+  function setFollowupDays(days) {
+    const baseStr = document.getElementById('inDate').value || getTodayIst();
+    const p = baseStr.split('-').map(Number);
+    const dt = new Date(p[0], p[1] - 1, p[2]);
+    dt.setDate(dt.getDate() + days);
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, '0');
+    const d = String(dt.getDate()).padStart(2, '0');
+    document.getElementById('inFollowup').value = `${y}-${m}-${d}`;
+    syncPreview();
+  }
+
+  function clearFollowup() {
+    document.getElementById('inFollowup').value = '';
+    syncPreview();
+  }
+
+  function syncPreview() {
+    const name = document.getElementById('inName').value.trim();
+    const phone = document.getElementById('inPhone').value.trim();
+    const age = document.getElementById('inAge').value.trim();
+    const sex = document.getElementById('inSex').value;
+    const dateVal = document.getElementById('inDate').value;
+    const addr = document.getElementById('inAddress').value.trim();
+    const pNo = document.getElementById('inPatientNo').value.trim();
+    const bp = document.getElementById('inBp').value.trim();
+    const pr = document.getElementById('inPr').value.trim();
+    const temp = document.getElementById('inTemp').value.trim();
+    const comp = document.getElementById('inComplaints').value.trim();
+    const adv = document.getElementById('inAdvice').value.trim();
+    const fup = document.getElementById('inFollowup').value;
+
+    document.getElementById('outName').textContent = name || '—';
+    document.getElementById('outPhone').textContent = phone || '—';
+    document.getElementById('outAddress').textContent = addr || '—';
+    document.getElementById('outAgeSex').textContent = [age, sex].filter(Boolean).join(' / ') || '—';
+    document.getElementById('outDate').textContent = formatNiceDate(dateVal);
+    document.getElementById('outPatientNoStrip').textContent = pNo ? ('Patient No.: #' + pNo.replace(/^#/, '')) : '';
+
+    document.getElementById('outBp').textContent = bp;
+    document.getElementById('outPr').textContent = pr;
+    document.getElementById('outTemp').textContent = temp;
+
+    document.getElementById('outComplaintsWrap').style.display = comp ? 'block' : 'none';
+    document.getElementById('outComplaints').textContent = comp;
+
+    document.getElementById('outAdviceWrap').style.display = adv ? 'block' : 'none';
+    document.getElementById('outAdvice').textContent = adv;
+
+    document.getElementById('outFollowupWrap').style.display = fup ? 'block' : 'none';
+    document.getElementById('outFollowup').textContent = formatNiceDate(fup);
+  }
+
+  function savePdf() {
+    const name = (document.getElementById('inName').value.trim() || 'Patient').replace(/\s+/g, '_');
+    const dt = document.getElementById('inDate').value || getTodayIst();
+    const oldTitle = document.title;
+    document.title = `Rx_${name}_${dt}`;
+    window.print();
+    setTimeout(() => { document.title = oldTitle; }, 500);
+  }
+
+  function openWhatsAppShare() {
+    const rawPhone = document.getElementById('inPhone').value.trim();
+    const digits = rawPhone.replace(/\D/g, '');
+    const waPhone = digits.length === 10 ? ('91' + digits) : digits;
+    if (!waPhone) {
+      alert('Please enter patient mobile number first.');
+      return;
+    }
+    const name = document.getElementById('inName').value.trim() || 'Patient';
+    const fup = document.getElementById('inFollowup').value;
+    let msg = `Namaste ${name} ji,\n\nDr. Prithvi Nath Singh ke saath aapke online consultation ka *Digital Prescription (PDF)* niche bheja ja raha hai.`;
+    if (fup) {
+      msg += `\n\n📅 *Next Follow-up:* ${formatNiceDate(fup)}`;
+    }
+    msg += `\n\n⚠️ _Vishesh Note: Bina doctor ke paramarsh ke dawaiyon ko kam, zyada ya band na karein._\n— Neuro-Psychiatry Clinic, Gorakhpur`;
+    window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    loadSavedMeds();
+    if (DOCTOR_REG_NO) {
+      const regEl = document.getElementById('outRegNo');
+      regEl.textContent = DOCTOR_REG_NO;
+      regEl.style.display = 'block';
+    }
+
+    // Auto-fill from admin.html URL params
+    const q = new URLSearchParams(window.location.search);
+    document.getElementById('inName').value = q.get('name') || '';
+    document.getElementById('inPhone').value = q.get('phone') || '';
+    document.getElementById('inDate').value = q.get('date') || getTodayIst();
+    document.getElementById('inPatientNo').value = q.get('patientNo') || '';
+    if (q.get('concern')) {
+      document.getElementById('inComplaints').value = q.get('concern');
+    }
+    syncPreview();
+  });
+</script>
+</body>
+</html>

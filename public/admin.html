@@ -533,6 +533,7 @@ function renderList() {
     } else if (st === 'accepted') {
       out += '<button type="button" class="btn-act btn-complete" onclick="changeStatus(\'' + a.id + '\', \'completed\')">Mark Completed</button>';
       out += '<button type="button" class="btn-act btn-cancel" onclick="changeStatus(\'' + a.id + '\', \'cancelled\')">Cancel</button>';
+      out += '<button type="button" class="btn-act" style="background:#7c3aed;" onclick="openRxPage(\'' + a.id + '\')">Create Rx PDF</button>';
     }
     out += '</div>';
 
@@ -596,6 +597,26 @@ async function savePay(id) {
   } catch (e) {
     alert('Network error');
   }
+}
+
+// ==========================================
+// Create Rx PDF
+// ==========================================
+
+function openRxPage(id) {
+  var a = null;
+  for (var i = 0; i < allItems.length; i++) {
+    if (allItems[i].id === id) { a = allItems[i]; break; }
+  }
+  if (!a) return;
+  var params = new URLSearchParams({
+    name: a.name || '',
+    phone: a.phone || '',
+    date: a.date || '',
+    patientNo: a.patientNumber || '',
+    concern: a.concern || ''
+  });
+  window.open('/rx.html?' + params.toString(), '_blank', 'noopener');
 }
 </script>
 </body>
