@@ -3,14 +3,52 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="description" content="Contact Dr. P. N. Singh — Neuropsychiatrist">
+    <meta name="description" content="Contact Dr. P. N. Singh — Neuropsychiatrist Clinic in Gorakhpur">
     <title>Contact Us | Dr. P. N. Singh</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Parisienne&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <link rel="stylesheet" href="/styles.css">
     <style>
         .hindi-mode, .hindi-mode * { letter-spacing: normal !important; }
+        .timings-list {
+            display: grid;
+            gap: 10px;
+            margin-top: 14px;
+        }
+        .timing-row {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 12px 14px;
+            font-size: 0.92rem;
+            line-height: 1.5;
+        }
+        .timing-row.urgent {
+            background: #fef2f2;
+            border-color: #fecaca;
+            color: #991b1b;
+        }
+        .social-bar-contact {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 14px;
+        }
+        .social-link-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 14px;
+            border-radius: 10px;
+            border: 1px solid #cbd5e1;
+            background: #fff;
+            color: #0f172a;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
     </style>
 
     <!-- Vercel Web Analytics -->
@@ -45,7 +83,7 @@
     <nav class="desktop-nav">
         <a href="/index.html">Home</a>
         <a href="/about.html">About</a>
-        <a href="/conditions.html">Conditions</a>
+        <a href="/index.html#conditions">Conditions</a>
         <a href="/library.html">Library</a>
         <a href="/contact.html">Contact Us</a>
     </nav>
@@ -56,32 +94,101 @@
 <div class="mobile-menu" id="mobileMenu">
     <a href="/index.html">Home</a>
     <a href="/about.html">About</a>
-    <a href="/conditions.html">Conditions</a>
+    <a href="/index.html#conditions">Conditions</a>
     <a href="/library.html">Library</a>
     <a href="/contact.html">Contact</a>
     <a class="btn btn-primary" href="/index.html#booking">Book Appointment</a>
 </div>
 
 <main>
-<section class="section-shell" style="min-height:75vh;display:grid;place-items:center;padding:100px 0;">
-    <div class="card" style="width:min(700px,100%);text-align:center;">
-        <p class="eyebrow">Get in touch</p>
-        <h1 style="font-size:clamp(40px,6vw,68px);line-height:1;letter-spacing:-.05em;margin:0 0 20px;">
-            Contact Us
-        </h1>
-        <p style="color:var(--muted);max-width:550px;margin:0 auto 30px;">
-            This page will contain additional ways to connect with the clinic, community initiatives, programmes and other contact information.
-        </p>
-        <div style="background:var(--sageL);border-radius:18px;padding:22px;margin-bottom:30px;">
-            <strong style="display:block;font-size:20px;margin-bottom:5px;">Coming Soon</strong>
-            <span style="color:var(--muted);font-size:14px;">More contact information will be added here soon.</span>
+    <section class="booking-contact section-shell" style="padding-top: 110px; padding-bottom: 70px;">
+        <!-- LEFT: CONTACT & SCHEDULE -->
+        <div class="contact-card card">
+            <p class="eyebrow">Get in touch</p>
+            <h1>Contact & Location</h1>
+            <div class="contact-grid">
+                <a class="contact-box" href="tel:+918765904948">
+                    <span class="contact-icon"><i class="fa-solid fa-phone"></i></span>
+                    <span class="contact-label">MOBILE</span>
+                    <strong>+91 87659 04948</strong>
+                </a>
+                <a class="contact-box" href="https://wa.me/915513581703" target="_blank" rel="noopener">
+                    <span class="contact-icon"><i class="fa-brands fa-whatsapp"></i></span>
+                    <span class="contact-label">WHATSAPP</span>
+                    <strong>Chat on WhatsApp</strong>
+                </a>
+                <a class="contact-box" href="mailto:drprithvinath@gmail.com">
+                    <span class="contact-icon"><i class="fa-solid fa-envelope"></i></span>
+                    <span class="contact-label">EMAIL</span>
+                    <strong>drprithvinath@gmail.com</strong>
+                </a>
+                <div class="contact-box location-box">
+                    <span class="contact-icon"><i class="fa-solid fa-location-dot"></i></span>
+                    <span class="contact-label">LOCATION</span>
+                    <strong>C-190, Bilandpur New Colony</strong>
+                    <small>Near Platinum MRI, Gorakhpur</small>
+                </div>
+            </div>
+
+            <div class="social-bar-contact">
+                <a class="social-link-chip" href="https://www.instagram.com/dr.prithvineuropsychiatric?fqnt=aWl2b2Fpd3psamxn" target="_blank" rel="noopener">
+                    <i class="fa-brands fa-instagram"></i> Follow on Instagram
+                </a>
+                <a class="social-link-chip" href="https://www.facebook.com/share/1EFesd6vXT/" target="_blank" rel="noopener">
+                    <i class="fa-brands fa-facebook-f"></i> Follow on Facebook
+                </a>
+            </div>
+
+            <div class="timings-list">
+                <div class="timing-row">
+                    <strong>In-clinic Consultation — ₹400</strong><br>
+                    Saturday: 3:00 PM – 8:00 PM | Sunday: 11:00 AM – 7:00 PM (Mon–Fri Closed)
+                </div>
+                <div class="timing-row">
+                    <strong>Online Consultation — ₹500</strong><br>
+                    Mon, Tue, Thu, Fri: 3:00 PM – 8:00 PM | Wed, Sat, Sun: 11:00 AM – 8:00 PM
+                </div>
+                <div class="timing-row urgent">
+                    <strong>24x7 Emergency Priority</strong><br>
+                    In-clinic Emergency: ₹600 | Online Emergency: ₹700
+                </div>
+            </div>
+
+            <div class="map-wrap" style="margin-top: 16px;">
+                <iframe title="Clinic map" loading="lazy" src="https://www.google.com/maps?q=Platinum%20MRI%20Gorakhpur%20Uttar%20Pradesh&output=embed"></iframe>
+            </div>
         </div>
-        <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
-            <a class="btn btn-primary" href="/index.html">← Back to Home</a>
-            <a class="btn btn-outline" href="/index.html#booking">Book Appointment</a>
+
+        <!-- RIGHT: SEND MESSAGE FORM -->
+        <div class="booking-card card">
+            <p class="eyebrow">Have a question?</p>
+            <h2>Send a Message</h2>
+            <p style="color: var(--muted); margin-bottom: 18px;">For general inquiries, clinic directions, or follow-up questions, send us a message below or book an appointment directly.</p>
+            <form id="contactForm">
+                <div class="form-grid">
+                    <label>Full name
+                        <input name="name" required placeholder="Your name">
+                    </label>
+                    <label>Phone
+                        <input type="tel" name="phone" inputmode="numeric" placeholder="+91 87659 04948">
+                    </label>
+                </div>
+                <label>Email
+                    <input type="email" name="email" placeholder="you@example.com">
+                </label>
+                <label>Your message
+                    <textarea name="message" rows="4" required placeholder="How can we help you?"></textarea>
+                </label>
+                <button class="btn btn-primary full" type="submit">Send Message →</button>
+                <div class="form-status" id="contactStatus" style="margin-top: 10px; font-weight: 600;"></div>
+            </form>
+
+            <div style="margin-top: 26px; padding-top: 20px; border-top: 1px solid #e2e8f0; display: flex; gap: 10px; flex-wrap: wrap;">
+                <a class="btn btn-primary" href="/index.html#booking">Book Appointment →</a>
+                <a class="btn btn-outline" href="/index.html">← Back to Home</a>
+            </div>
         </div>
-    </div>
-</section>
+    </section>
 </main>
 
 <footer class="site-footer">
@@ -99,12 +206,12 @@
                     Better Mental Health, Better Quality of Life.
                 </p>
             </div>
-        </div> 
+        </div>
         <div>
             <h4>Quick Links</h4>
             <a href="/index.html">Home</a>
             <a href="/about.html">About</a>
-            <a href="/conditions.html">Conditions</a>
+            <a href="/index.html#conditions">Conditions</a>
             <a href="/library.html">Library</a>
             <a href="/contact.html">Contact</a>
         </div>
@@ -126,8 +233,65 @@
     </div>
 </footer>
 
+<!-- FLOATING ACTIONS -->
+<div class="floating-actions">
+    <a href="/index.html#booking" aria-label="Book appointment">
+        <i class="fa-regular fa-calendar-check"></i>
+        <small>Book</small>
+    </a>
+    <a href="https://wa.me/915513581703" target="_blank" rel="noopener" aria-label="Chat on WhatsApp">
+        <i class="fa-brands fa-whatsapp"></i>
+        <small>WhatsApp</small>
+    </a>
+</div>
+
 <script src="/app.js"></script>
 <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const contactForm = document.getElementById('contactForm');
+        const statusEl = document.getElementById('contactStatus');
+        if (contactForm) {
+            contactForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const btn = contactForm.querySelector('button[type="submit"]');
+                const orig = btn.textContent;
+                btn.disabled = true;
+                btn.textContent = 'Sending...';
+                statusEl.textContent = '';
+
+                const payload = {
+                    name: contactForm.querySelector('[name="name"]').value,
+                    phone: contactForm.querySelector('[name="phone"]').value,
+                    email: contactForm.querySelector('[name="email"]').value,
+                    message: contactForm.querySelector('[name="message"]').value
+                };
+
+                try {
+                    const res = await fetch('/api/contact', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.ok) {
+                        contactForm.reset();
+                        statusEl.style.color = '#059669';
+                        statusEl.textContent = data.message || 'Your message has been received.';
+                    } else {
+                        statusEl.style.color = '#dc2626';
+                        statusEl.textContent = data.message || 'Error sending message.';
+                    }
+                } catch (err) {
+                    statusEl.style.color = '#dc2626';
+                    statusEl.textContent = 'Network error. Please try again.';
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = orig;
+                }
+            });
+        }
+    });
+
     const hiDict = {
         "Prithvi Nath Neuropsychiatrist Hospital": "पृथ्वी नाथ न्यूरोसाइकियाट्रिस्ट अस्पताल",
         "NEUROPSYCHIATRIST": "न्यूरोसाइकियाट्रिस्ट",
@@ -138,10 +302,22 @@
         "Contact Us": "संपर्क करें",
         "Contact": "संपर्क करें",
         "Book Appointment": "अपॉइंटमेंट बुक करें",
+        "Book Appointment →": "अपॉइंटमेंट बुक करें →",
         "Get in touch": "संपर्क में रहें",
-        "This page will contain additional ways to connect with the clinic, community initiatives, programmes and other contact information.": "इस पेज पर क्लीनिक से जुड़ने के अतिरिक्त तरीके, सामुदायिक पहल और अन्य संपर्क जानकारी शामिल होगी।",
-        "Coming Soon": "जल्द आ रहा है",
-        "More contact information will be added here soon.": "अधिक संपर्क जानकारी जल्द ही यहाँ जोड़ी जाएगी।",
+        "Contact & Location": "संपर्क और स्थान",
+        "MOBILE": "मोबाइल",
+        "WHATSAPP": "व्हाट्सएप",
+        "EMAIL": "ईमेल",
+        "LOCATION": "स्थान",
+        "C-190, Bilandpur New Colony": "सी-190, बिलंदपुर न्यू कॉलोनी",
+        "Near Platinum MRI, Gorakhpur": "प्लैटिनम एमआरआई के पास, गोरखपुर",
+        "Have a question?": "कोई प्रश्न है?",
+        "Send a Message": "संदेश भेजें",
+        "Full name": "पूरा नाम",
+        "Phone": "फ़ोन नंबर",
+        "Email": "ईमेल",
+        "Your message": "आपका संदेश",
+        "Send Message →": "संदेश भेजें →",
         "← Back to Home": "← होम पर वापस जाएं",
         "Quick Links": "महत्वपूर्ण लिंक",
         "For Patients": "मरीजों के लिए जानकारी",
@@ -152,11 +328,13 @@
         "Patient Experiences": "मरीजों के अनुभव",
         "Better Mental Health, Better Quality of Life.": "बेहतर मानसिक स्वास्थ्य, बेहतर जीवन गुणवत्ता।",
         "© 2026 Dr. P. N. Singh. All rights reserved.": "© 2026 डॉ. पी. एन. सिंह। सर्वाधिकार सुरक्षित।",
-        "Educational information does not replace personal medical consultation.": "वेबसाइट की शैक्षिक जानकारी व्यक्तिगत चिकित्सा परामर्श का विकल्प नहीं है।"
+        "Educational information does not replace personal medical consultation.": "वेबसाइट की शैक्षिक जानकारी व्यक्तिगत चिकित्सा परामर्श का विकल्प नहीं है।",
+        "Book": "बुक करें",
+        "WhatsApp": "व्हाट्सएप"
     };
 
     function applyTranslation(node) {
-        if (node.nodeType === 3) { 
+        if (node.nodeType === 3) {
             let originalText = node.nodeValue;
             let textToMatch = originalText.replace(/\s+/g, ' ').trim();
             if (textToMatch && hiDict[textToMatch]) {
@@ -171,7 +349,7 @@
 
     function setLanguage(lang) {
         sessionStorage.setItem('site_lang', lang);
-        document.getElementById('langModal').style.display = 'none'; 
+        document.getElementById('langModal').style.display = 'none';
         if (lang === 'hi') {
             document.body.classList.add('hindi-mode');
             applyTranslation(document.body);
@@ -181,7 +359,7 @@
     window.addEventListener('DOMContentLoaded', () => {
         const savedLang = sessionStorage.getItem('site_lang');
         if (savedLang) {
-            document.getElementById('langModal').style.display = 'none'; 
+            document.getElementById('langModal').style.display = 'none';
             if (savedLang === 'hi') {
                 document.body.classList.add('hindi-mode');
                 applyTranslation(document.body);
