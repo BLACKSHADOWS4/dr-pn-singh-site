@@ -29,23 +29,29 @@
             font-size: 0.85rem;
             font-weight: 600;
         }
+        .about-cta-row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 16px;
+        }
         .about-social-links {
             display: flex;
             gap: 10px;
             flex-wrap: wrap;
-            margin-top: 18px;
+            margin-top: 12px;
         }
         .social-pill-btn {
             display: inline-flex;
             align-items: center;
             gap: 8px;
-            padding: 9px 14px;
+            padding: 8px 14px;
             border-radius: 10px;
             border: 1px solid #cbd5e1;
             background: #ffffff;
             color: #0f172a;
             text-decoration: none;
-            font-size: 0.9rem;
+            font-size: 0.88rem;
             font-weight: 600;
         }
     </style>
@@ -82,7 +88,7 @@
     <nav class="desktop-nav">
         <a href="/index.html">Home</a>
         <a href="/about.html">About</a>
-        <a href="/index.html#conditions">Conditions</a>
+        <a href="/conditions.html">Conditions</a>
         <a href="/library.html">Library</a>
         <a href="/contact.html">Contact Us</a>
     </nav>
@@ -94,14 +100,14 @@
 <div class="mobile-menu" id="mobileMenu">
     <a href="/index.html">Home</a>
     <a href="/about.html">About</a>
-    <a href="/index.html#conditions">Conditions</a>
+    <a href="/conditions.html">Conditions</a>
     <a href="/library.html">Library</a>
     <a href="/contact.html">Contact</a>
     <a class="btn btn-primary" href="/index.html#booking">Book Appointment</a>
 </div>
 
 <main>
-    <!-- DOCTOR PROFILE -->
+    <!-- DOCTOR PROFILE (2-Column Grid: Left = Doctor Bio, Right = Care Philosophy) -->
     <section class="about section-shell" style="padding-top: 110px;">
         <div class="about-person">
             <div class="about-photo">
@@ -119,7 +125,7 @@
                 <p>Dr. Prithvi Nath Singh is a Consultant Neuropsychiatrist dedicated to compassionate, confidential, and evidence-based treatment for psychiatric, behavioural, de-addiction, and neuropsychiatric disorders.</p>
                 <p>Having served as a Senior Resident at the Institute of Mental Health, Agra, he combines thorough clinical assessment with personalized medication and therapeutic guidance so patients and families feel heard, respected, and supported at every step.</p>
                 <div class="signature" aria-label="Dr. P. N. Singh">Dr. P. N. Singh</div>
-                <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px;">
+                <div class="about-cta-row">
                     <a class="btn btn-primary" href="/index.html#booking">Book Appointment →</a>
                     <a class="btn btn-outline" href="https://wa.me/915513581703" target="_blank" rel="noopener">Chat on WhatsApp</a>
                 </div>
@@ -134,15 +140,7 @@
             </div>
         </div>
 
-        <!-- TRUST STRIP -->
-        <section class="trust-strip" style="margin: 40px 0;">
-            <div><strong>3.5+</strong><span>Years Experience</span></div>
-            <div><strong>MBBS, MD</strong><span>Neuropsychiatry</span></div>
-            <div><strong>Ex-SR</strong><span>IMH, Agra</span></div>
-            <div><strong>IPS</strong><span>Professional Membership</span></div>
-        </section>
-
-        <!-- CARE APPROACH -->
+        <!-- RIGHT COLUMN: CARE APPROACH -->
         <div class="why">
             <p class="eyebrow">Care approach</p>
             <h2>Clinical Philosophy & Care Standards</h2>
@@ -170,6 +168,14 @@
             </div>
         </div>
     </section>
+
+    <!-- FULL-WIDTH TRUST STRIP -->
+    <section class="trust-strip section-shell" style="margin-bottom: 60px;">
+        <div><strong>3.5+</strong><span>Years Experience</span></div>
+        <div><strong>MBBS, MD</strong><span>Neuropsychiatry</span></div>
+        <div><strong>Ex-SR</strong><span>IMH, Agra</span></div>
+        <div><strong>IPS</strong><span>Professional Membership</span></div>
+    </section>
 </main>
 
 <!-- FOOTER -->
@@ -187,7 +193,7 @@
             <h4>Quick Links</h4>
             <a href="/index.html">Home</a>
             <a href="/about.html">About</a>
-            <a href="/index.html#conditions">Conditions</a>
+            <a href="/conditions.html">Conditions</a>
             <a href="/library.html">Library</a>
             <a href="/contact.html">Contact</a>
         </div>
