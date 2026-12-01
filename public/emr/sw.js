@@ -1,4 +1,4 @@
-const CACHE_NAME = "prithvi-private-emr-shell-v1";
+const CACHE_NAME = "prithvi-private-emr-shell-v2";
 const APP_SHELL = [
   "/emr/",
   "/emr/index.html",
@@ -7,6 +7,7 @@ const APP_SHELL = [
   "/emr/emr.js",
   "/emr/manifest.json"
 ];
+const REFRESH_ONLINE = new Set(["/emr/config.js", "/emr/emr.js"]);
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -41,13 +42,30 @@ self.addEventListener("fetch", (event) => {
 
   if (APP_SHELL.includes(url.pathname)) {
     event.respondWith(
-      caches.match(request).then((cached) => cached || fetch(request).then((response) => {
+      (async () => {
+        const cached = await caches.match(request);
+        if (REFRESH_ONLINE.has(url.pathname)) {
+          try {
+            const response = await fetch(request, { cache: "no-cache" });
+            if (response.ok) {
+              const cache = await caches.open(CACHE_NAME);
+              await cache.put(request, response.clone());
+            }
+            return response;
+          } catch (error) {
+            if (cached) return cached;
+            throw error;
+          }
+        }
+
+        if (cached) return cached;
+        const response = await fetch(request);
         if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(request, response.clone());
         }
         return response;
-      }))
+      })()
     );
   }
 });
