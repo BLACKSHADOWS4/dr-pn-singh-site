@@ -714,8 +714,37 @@
   }
 
   async function readJsonFile(fileId) {
-    const response = await driveFetch(`/files/${encodeURIComponent(fileId)}?alt=media`);
-    return response.json();
+    return driveFetch(`/files/${encodeURIComponent(fileId)}?alt=media`);
+  }
+
+  async function parseJsonResponse(res) {
+    if (typeof res?.json !== "function") {
+      throw new TypeError("Expected a Fetch API Response while parsing a Google API response.");
+    }
+    if (!res.ok) {
+      const contentType = res.headers && res.headers.get("content-type") || "";
+      let detail = res.statusText || "Request failed.";
+      if (contentType.toLowerCase().includes("json")) {
+        try {
+          const errorBody = await res.json();
+          detail = errorBody.error && errorBody.error.message ? errorBody.error.message : JSON.stringify(errorBody);
+        } catch (_) {
+          detail = "The server returned an unreadable error response.";
+        }
+      } else {
+        try {
+          detail = (await res.text()) || detail;
+        } catch (_) {
+          detail = "The server returned an unreadable error response.";
+        }
+      }
+      throw new Error(`Google API request failed (${res.status}): ${detail}`);
+    }
+
+    if (res.status === 204) return null;
+    const contentType = res.headers && res.headers.get("content-type") || "";
+    if (!contentType.toLowerCase().includes("json")) return res;
+    return await res.json();
   }
 
   async function driveFetch(path, options = {}) {
@@ -725,24 +754,15 @@
       ...options,
       headers: { ...(options.headers || {}), Authorization: `Bearer ${state.token}` }
     });
-    if (!response.ok) {
-      const text = await response.text();
-      let detail = text;
-      try {
-        const parsed = JSON.parse(text);
-        detail = parsed.error && parsed.error.message ? parsed.error.message : text;
-      } catch (_) {
-        detail = text || response.statusText;
-      }
+    try {
+      return await parseJsonResponse(response);
+    } catch (error) {
       if (response.status === 401) {
         await signOut(false);
         throw new Error("Google sign-in expired. Please sign in again.");
       }
-      throw new Error(`Google Drive request failed (${response.status}): ${detail}`);
+      throw error;
     }
-    if (response.status === 204 || options.method === "DELETE") return null;
-    const contentType = response.headers.get("content-type") || "";
-    return contentType.includes("application/json") ? response.json() : response;
   }
 
   async function initializeDrive() {
@@ -776,18 +796,17 @@
     tokenClient = window.google.accounts.oauth2.initTokenClient({
       client_id: CONFIG.GOOGLE_CLIENT_ID,
       scope: SCOPES,
-      callback: async (response) => {
-        if (response.error || !response.access_token) {
-          showError(new Error(response.error_description || response.error || "Google sign-in did not return an access token."));
+      callback: async (tokenResponse) => {
+        if (tokenResponse.error || !tokenResponse.access_token) {
+          showError(new Error(tokenResponse.error_description || tokenResponse.error || "Google sign-in did not return an access token."));
           return;
         }
-        state.token = response.access_token;
+        state.token = tokenResponse.access_token;
         try {
           const userResponse = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
             headers: { Authorization: `Bearer ${state.token}` }
           });
-          if (!userResponse.ok) throw new Error(`Google account verification failed (${userResponse.status}).`);
-          state.user = await userResponse.json();
+          state.user = await parseJsonResponse(userResponse);
           if (CONFIG.ALLOWED_DOCTOR_EMAIL && String(state.user.email || "").toLowerCase() !== CONFIG.ALLOWED_DOCTOR_EMAIL.trim().toLowerCase()) {
             await denyAccess();
             return;
@@ -816,7 +835,7 @@
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" }
     });
-    if (!response.ok) throw new Error(`Google token revocation failed (${response.status}).`);
+    await parseJsonResponse(response);
   }
 
   async function signOut(shouldRender = true) {
