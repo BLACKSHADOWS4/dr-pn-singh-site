@@ -2,69 +2,124 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e6ebf2">
 <title>Receptionist Dashboard | Dr. P. N. Singh Clinic</title>
+<link rel="manifest" href="/admin-manifest.json">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 <style>
+  :root {
+    color-scheme: light;
+    --surface: #e6ebf2;
+    --ink: #1e293b;
+    --muted: #64748b;
+    --teal: #0f766e;
+    --raised: 8px 8px 16px #c5ccd6, -8px -8px 16px #ffffff;
+    --pressed: inset 5px 5px 10px #c5ccd6, inset -5px -5px 10px #ffffff;
+  }
   * { box-sizing: border-box; }
-  body { font-family: sans-serif; background: #f1f5f9; color: #0f172a; margin: 0; padding: 0; }
-  .login-box { max-width: 400px; margin: 90px auto; background: #fff; padding: 32px 24px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.08); text-align: center; }
-  .login-box h2 { margin: 0 0 8px; }
-  .login-box p { color: #64748b; font-size: 0.9rem; margin-bottom: 22px; }
-  .login-input { width: 100%; padding: 12px 14px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 1rem; margin-bottom: 16px; }
-  .login-btn { width: 100%; padding: 13px; background: #1e3a8a; color: #fff; border: none; border-radius: 10px; font-weight: 600; font-size: 1rem; cursor: pointer; }
-  .admin-header { background: #fff; border-bottom: 1px solid #e2e8f0; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; }
-  .admin-header h2 { margin: 0; font-size: 1.1rem; }
-  .btn-outline { background: #fff; border: 1px solid #cbd5e1; padding: 8px 12px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.85rem; }
-  .admin-container { max-width: 900px; margin: 20px auto; padding: 0 16px 40px; }
-  .status-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
-  .tab-btn { background: #fff; border: 1px solid #e2e8f0; padding: 12px; border-radius: 10px; font-weight: 600; color: #64748b; cursor: pointer; text-align: left; font-size: 0.88rem; }
-  .tab-btn.active { border-color: #0f766e; color: #0f766e; background: #f0fdf4; }
-  .search-bar { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 14px; display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
-  .search-bar input { border: none; outline: none; width: 100%; font-size: 0.95rem; }
-  .date-row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
-  .date-row input[type="date"] { padding: 8px 12px; border: 1px solid #0f172a; border-radius: 8px; font-size: 0.95rem; background: #fff; }
-  .btn-small { padding: 8px 12px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; font-size: 0.85rem; font-weight: 600; }
-  .btn-small.active { background: #1e3a8a; color: #fff; border-color: #1e3a8a; }
-  .count-text { color: #64748b; font-size: 0.9rem; margin-bottom: 16px; font-weight: 600; }
-  .appt-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; margin-bottom: 16px; }
-  .appt-card.urgent-card { border: 1px solid #fca5a5; border-left: 5px solid #dc2626; }
-  .appt-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px solid #f1f5f9; font-size: 0.9rem; }
+  html { min-height: 100%; background: var(--surface); }
+  body { min-width: 320px; min-height: 100vh; margin: 0; overflow-x: hidden; padding: env(safe-area-inset-top) 14px env(safe-area-inset-bottom); background: var(--surface); color: var(--ink); font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  button, input, select, textarea { font: inherit; }
+  button { min-height: 44px; border-radius: 12px; cursor: pointer; transition: transform .16s ease, box-shadow .16s ease, background-color .16s ease; }
+  button:active { transform: scale(.985); box-shadow: inset 4px 4px 8px #c5ccd6, inset -4px -4px 8px #ffffff; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; box-shadow: inset 5px 5px 10px #c5ccd6, inset -5px -5px 10px #ffffff, 0 0 0 2px rgba(15, 118, 110, .35); }
+  .login-box { width: min(400px, 100%); margin: clamp(36px, 12vh, 110px) auto; padding: 34px 28px; border: 1px solid rgba(255,255,255,.55); border-radius: 20px; background: var(--surface); box-shadow: var(--raised); text-align: center; }
+  .login-box h2 { margin: 0 0 8px; font-size: 1.55rem; letter-spacing: -.03em; }
+  .login-box p { color: var(--muted); font-size: .92rem; line-height: 1.5; margin: 0 0 22px; }
+  .login-input { width: 100%; min-height: 48px; margin-bottom: 16px; padding: 12px 14px; border: 0; border-radius: 14px; background: var(--surface); box-shadow: var(--pressed); color: var(--ink); font-size: 1rem; }
+  .login-btn { width: 100%; min-height: 48px; padding: 12px; border: 0; border-radius: 12px; background: var(--teal); box-shadow: 5px 5px 10px #c5ccd6, -5px -5px 10px #ffffff; color: #fff; font-size: 1rem; font-weight: 700; }
+  .admin-header { position: sticky; top: max(8px, env(safe-area-inset-top)); z-index: 100; display: flex; justify-content: space-between; align-items: center; gap: 14px; width: min(1280px, 100%); min-height: 68px; margin: 8px auto 0; padding: 12px 18px; border: 1px solid rgba(255,255,255,.55); border-radius: 20px; background: var(--surface); box-shadow: var(--raised); }
+  .admin-header h2 { margin: 0; font-size: 1.1rem; letter-spacing: -.02em; }
+  .header-actions { display: flex; align-items: center; gap: 10px; }
+  .btn-outline { min-height: 44px; padding: 8px 14px; border: 1px solid rgba(255,255,255,.55); border-radius: 12px; background: var(--surface); box-shadow: 5px 5px 10px #c5ccd6, -5px -5px 10px #ffffff; color: var(--ink); font-size: .85rem; font-weight: 700; }
+  .install-btn { display: none; color: var(--teal); }
+  .install-btn.visible { display: inline-flex; align-items: center; gap: 7px; }
+  .admin-container { width: min(1280px, 100%); margin: 22px auto 0; padding: 0 0 40px; }
+  .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .stat-card { min-height: 112px; padding: 18px 20px; border: 1px solid rgba(255,255,255,.55); border-radius: 20px; background: var(--surface); box-shadow: var(--raised); }
+  .stat-label { display: block; color: var(--muted); font-size: .78rem; font-weight: 700; letter-spacing: .04em; }
+  .stat-value { display: block; margin-top: 9px; color: var(--ink); font-size: 1.8rem; font-weight: 750; line-height: 1; }
+  .stat-card.emergency .stat-value { color: #b91c1c; }
+  .filter-toolbar { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; padding: 12px; border: 1px solid rgba(255,255,255,.55); border-radius: 20px; background: var(--surface); box-shadow: var(--raised); }
+  .status-tabs { display: flex; flex: 1; gap: 8px; min-width: 0; }
+  .tab-btn { flex: 1; min-height: 44px; padding: 9px 12px; border: 1px solid transparent; border-radius: 12px; background: var(--surface); box-shadow: 5px 5px 10px #c5ccd6, -5px -5px 10px #ffffff; color: var(--muted); cursor: pointer; text-align: center; font-size: .84rem; font-weight: 700; }
+  .tab-btn.active { border-color: transparent; background: var(--surface); box-shadow: var(--pressed); color: var(--teal); }
+  .search-bar { display: flex; flex: 0 1 330px; align-items: center; gap: 10px; min-width: 220px; min-height: 46px; margin: 0; padding: 8px 14px; border: 0; border-radius: 14px; background: var(--surface); box-shadow: var(--pressed); color: var(--muted); }
+  .search-bar input { width: 100%; min-width: 0; min-height: 30px; border: 0; outline: none; background: transparent; color: var(--ink); font-size: .92rem; }
+  .date-row { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; flex-wrap: wrap; color: var(--muted); }
+  .date-row input[type="date"] { min-height: 44px; padding: 8px 12px; border: 0; border-radius: 14px; background: var(--surface); box-shadow: var(--pressed); color: var(--ink); font-size: .9rem; }
+  .btn-small { min-height: 44px; padding: 8px 14px; border: 1px solid rgba(255,255,255,.55); border-radius: 12px; background: var(--surface); box-shadow: 5px 5px 10px #c5ccd6, -5px -5px 10px #ffffff; color: var(--muted); font-size: .85rem; font-weight: 700; }
+  .btn-small.active { background: var(--surface); box-shadow: var(--pressed); color: var(--teal); }
+  .count-text { margin-bottom: 14px; color: var(--muted); font-size: .9rem; font-weight: 700; }
+  #appointmentsList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
+  .appt-card { min-width: 0; margin: 0; padding: 18px; border: 1px solid rgba(255,255,255,.55); border-radius: 20px; background: var(--surface); box-shadow: var(--raised); }
+  .appt-card.urgent-card { border-color: #fca5a5; box-shadow: 8px 8px 16px #d8c5c7, -8px -8px 16px #ffffff; }
+  .appt-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 39px; padding: 8px 0; border-bottom: 1px solid rgba(100,116,139,.14); font-size: .88rem; }
   .appt-row:last-child { border-bottom: none; }
-  .appt-label { color: #94a3b8; font-weight: 600; font-size: 0.75rem; }
-  .appt-val { font-weight: 600; color: #0f172a; text-align: right; }
-  .appt-id { color: #0f766e; font-weight: 700; font-family: monospace; font-size: 0.95rem; }
-  .badge { display: inline-block; padding: 4px 10px; border-radius: 6px; font-size: 0.8rem; font-weight: 600; }
-  .badge.mode { background: #ecfdf5; color: #047857; }
-  .badge.urgent { background: #dc2626; color: #ffffff; margin-left: 6px; }
-  .badge.new { background: #fef3c7; color: #b45309; }
+  .appt-label { flex: 0 0 auto; color: var(--muted); font-size: .69rem; font-weight: 750; letter-spacing: .04em; }
+  .appt-val { overflow-wrap: anywhere; color: var(--ink); font-weight: 650; text-align: right; }
+  .appt-row:nth-child(3) .appt-val { font-size: 1rem; font-weight: 800; }
+  .appt-id { color: var(--teal); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .95rem; font-weight: 800; }
+  .badge { display: inline-block; padding: 5px 10px; border-radius: 999px; font-size: .75rem; font-weight: 750; }
+  .badge.mode { background: #d6f1e8; color: #065f46; }
+  .badge.urgent { margin-left: 6px; border: 1px solid #fca5a5; background: #fee2e2; color: #b91c1c; font-weight: 800; }
+  .badge.new { background: #fef3c7; color: #92400e; }
   .badge.accepted { background: #d1fae5; color: #065f46; }
   .badge.completed { background: #e0e7ff; color: #3730a3; }
   .badge.cancelled { background: #fee2e2; color: #991b1b; }
-  .open-btn { background: #fff; border: 1px solid #cbd5e1; padding: 6px 16px; border-radius: 8px; font-weight: 600; color: #0f766e; cursor: pointer; }
-  .action-drawer { display: none; margin-top: 12px; background: #f8fafc; padding: 14px; border-radius: 10px; border: 1px dashed #cbd5e1; }
+  .open-btn { min-height: 44px; padding: 7px 16px; border: 1px solid rgba(255,255,255,.55); border-radius: 12px; background: var(--surface); box-shadow: 5px 5px 10px #c5ccd6, -5px -5px 10px #ffffff; color: var(--teal); font-weight: 750; }
+  .action-drawer { display: none; margin-top: 12px; padding: 14px; border: 1px solid rgba(255,255,255,.55); border-radius: 16px; background: var(--surface); box-shadow: var(--pressed); }
   .action-drawer.show { display: block; }
-  .drawer-btns { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
-  .btn-act { padding: 9px 14px; border-radius: 8px; border: none; font-weight: 600; font-size: 0.85rem; cursor: pointer; color: #fff; }
-  .btn-accept { background: #059669; }
-  .btn-cancel { background: #dc2626; }
-  .btn-complete { background: #2563eb; }
-  .pay-box { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px solid #e2e8f0; }
-  .pay-box input, .pay-box select { padding: 7px; border: 1px solid #cbd5e1; border-radius: 6px; }
-
-  /* WhatsApp Action Series (2 buttons per tab) */
-  .wa-series-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid #e2e8f0; }
-  .wa-series-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-  .wa-series-title { font-size: 0.8rem; font-weight: 700; color: #334155; text-transform: uppercase; letter-spacing: 0.4px; }
-  .wa-reset-btn { background: none; border: none; color: #94a3b8; font-size: 0.75rem; cursor: pointer; text-decoration: underline; }
-  .wa-series-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-  .wa-btn { padding: 10px 8px; border-radius: 8px; border: 1px solid transparent; font-size: 0.8rem; font-weight: 600; cursor: pointer; text-align: center; transition: all 0.2s; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-  .wa-btn small { font-size: 0.7rem; font-weight: 500; opacity: 0.9; }
-  .wa-btn.active-step { background: #0f172a; color: #ffffff; border-color: #0f172a; box-shadow: 0 4px 10px rgba(15, 23, 42, 0.2); }
-  .wa-btn.active-step:hover { background: #1e293b; }
-  .wa-btn.done-step { background: #ecfdf5; color: #059669; border-color: #a7f3d0; opacity: 0.72; }
-  .wa-btn.pending-step { background: #f1f5f9; color: #94a3b8; border-color: #e2e8f0; }
-  .due-pill { display: inline-block; margin-left: 6px; padding: 2px 7px; border-radius: 999px; font-size: 0.7rem; font-weight: 700; background: #fef3c7; color: #b45309; }
+  .drawer-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+  .btn-act { min-height: 46px; padding: 9px 12px; border: 0; border-radius: 12px; box-shadow: 5px 5px 10px #c5ccd6, -5px -5px 10px #ffffff; color: #fff; font-size: .84rem; font-weight: 750; }
+  .btn-accept { background: #0f766e; }
+  .btn-cancel { background: #b91c1c; }
+  .btn-complete { background: #0369a1; }
+  .btn-rx { background: #6d28d9 !important; }
+  .btn-emr { background: #0284c7 !important; }
+  .pay-box { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(100,116,139,.18); }
+  .pay-box input, .pay-box select { min-height: 44px; padding: 7px 10px; border: 0; border-radius: 14px; background: var(--surface); box-shadow: var(--pressed); color: var(--ink); }
+  .wa-series-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(100,116,139,.18); }
+  .wa-series-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .wa-series-title { color: #334155; font-size: .8rem; font-weight: 800; letter-spacing: .4px; text-transform: uppercase; }
+  .wa-reset-btn { min-height: 44px; padding: 6px 10px; border: 0; background: var(--surface); box-shadow: 4px 4px 8px #c5ccd6, -4px -4px 8px #ffffff; color: var(--muted); font-size: .75rem; font-weight: 700; text-decoration: underline; }
+  .wa-series-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .wa-btn { display: flex; min-height: 54px; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px; border: 0; border-radius: 12px; box-shadow: 5px 5px 10px #c5ccd6, -5px -5px 10px #ffffff; text-align: center; font-size: .8rem; font-weight: 700; }
+  .wa-btn small { font-size: .7rem; font-weight: 550; opacity: .9; }
+  .wa-btn.active-step { background: #15803d; color: #fff; }
+  .wa-btn.done-step { background: #d9f3e5; color: #166534; }
+  .wa-btn.pending-step { background: var(--surface); color: var(--muted); }
+  .due-pill { display: inline-block; margin-left: 6px; padding: 3px 8px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: .7rem; font-weight: 800; }
+  .empty-state { grid-column: 1 / -1; padding: 30px; border: 1px solid rgba(255,255,255,.55); border-radius: 20px; background: var(--surface); box-shadow: var(--raised); color: var(--muted); text-align: center; }
+  @media (max-width: 899px) {
+    body { padding-right: 14px; padding-left: 14px; }
+    .admin-header { min-height: 62px; padding: 10px 12px; }
+    .admin-header h2 { font-size: 1rem; }
+    .header-actions { gap: 7px; }
+    .btn-outline { padding: 7px 10px; font-size: .78rem; }
+    .admin-container { margin-top: 16px; }
+    .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .stat-card { min-height: 96px; padding: 15px; }
+    .stat-value { font-size: 1.55rem; }
+    .filter-toolbar { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 12px; padding: 12px; }
+    .status-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+    .tab-btn { padding: 8px 6px; font-size: .76rem; }
+    .search-bar { flex: auto; width: 100%; min-width: 0; }
+    #appointmentsList { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  }
+  @media (max-width: 420px) {
+    .admin-header { gap: 7px; }
+    .header-actions { gap: 5px; }
+    .btn-outline { padding: 6px 8px; font-size: .73rem; }
+    .filter-toolbar { padding: 9px; }
+    .tab-btn { font-size: .7rem; }
+    .appt-card { padding: 14px; }
+    .appt-row { gap: 7px; font-size: .82rem; }
+    .appt-label { font-size: .63rem; }
+    .drawer-btns { gap: 8px; }
+    .btn-act { padding: 8px 7px; font-size: .75rem; }
+  }
 </style>
 </head>
 <body>
@@ -80,21 +135,32 @@
 <div id="dashboardView" style="display: none;">
   <header class="admin-header">
     <h2>Reception Desk</h2>
-    <div>
+    <div class="header-actions">
+      <button type="button" id="installAppBtn" class="btn-outline install-btn"><i class="fa-solid fa-download" aria-hidden="true"></i> Install App</button>
       <button type="button" onclick="fetchAppointments()" class="btn-outline">Refresh</button>
       <button type="button" onclick="doLogout()" class="btn-outline" style="color: #dc2626;">Logout</button>
     </div>
   </header>
 
   <div class="admin-container">
-    <div class="status-tabs">
-      <button type="button" id="tabActive" class="tab-btn active" onclick="setTab('all')">All statuses</button>
-      <button type="button" id="tabFollowup" class="tab-btn" onclick="setTab('followup')">Care & Follow-up</button>
-      <button type="button" id="tabFinished" class="tab-btn" onclick="setTab('finished')">Finished visits</button>
-    </div>
+    <section class="stats-grid" aria-label="Appointment summary">
+      <div class="stat-card"><span class="stat-label">Total appointments</span><strong class="stat-value" id="statTotal">0</strong></div>
+      <div class="stat-card"><span class="stat-label">Pending / New</span><strong class="stat-value" id="statNew">0</strong></div>
+      <div class="stat-card"><span class="stat-label">Accepted</span><strong class="stat-value" id="statAccepted">0</strong></div>
+      <div class="stat-card emergency"><span class="stat-label">Emergency</span><strong class="stat-value" id="statEmergency">0</strong></div>
+    </section>
 
-    <div class="search-bar">
-      <input type="text" id="searchInput" placeholder="Search patient name or phone" oninput="renderList()">
+    <div class="filter-toolbar">
+      <div class="status-tabs">
+        <button type="button" id="tabActive" class="tab-btn active" onclick="setTab('all')">All statuses</button>
+        <button type="button" id="tabFollowup" class="tab-btn" onclick="setTab('followup')">Care & Follow-up</button>
+        <button type="button" id="tabFinished" class="tab-btn" onclick="setTab('finished')">Finished visits</button>
+      </div>
+
+      <div class="search-bar">
+        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+        <input type="text" id="searchInput" placeholder="Search patient name or phone" oninput="renderList()">
+      </div>
     </div>
 
     <div class="date-row">
@@ -495,9 +561,13 @@ function renderList() {
   });
 
   document.getElementById('totalCount').textContent = list.length + ' appointments';
+  document.getElementById('statTotal').textContent = allItems.length;
+  document.getElementById('statNew').textContent = allItems.filter(function(item) { return item.status === 'new'; }).length;
+  document.getElementById('statAccepted').textContent = allItems.filter(function(item) { return item.status === 'accepted'; }).length;
+  document.getElementById('statEmergency').textContent = allItems.filter(isUrgentAppt).length;
 
   if (list.length === 0) {
-    box.innerHTML = '<div style="background:#fff;padding:30px;border-radius:12px;text-align:center;color:#64748b;">No appointments found.</div>';
+    box.innerHTML = '<div class="empty-state">No appointments found.</div>';
     return;
   }
 
@@ -508,7 +578,7 @@ function renderList() {
     var urgent = isUrgentAppt(a);
     var defaultFee = getDefaultFee(a);
     var isPaid = a.payment && a.payment.status === 'paid';
-    var payTxt = isPaid ? ('Paid Rs.' + a.payment.amount + ' (' + a.payment.method + ')') : ('Unpaid (Fee: Rs.' + defaultFee + ')');
+    var payTxt = isPaid ? ('Paid ₹' + a.payment.amount + ' (' + a.payment.method + ')') : ('Unpaid (Fee: ₹' + defaultFee + ')');
     var drawerClass = openDrawers[a.id] ? 'action-drawer show' : 'action-drawer';
     var cardClass = urgent ? 'appt-card urgent-card' : 'appt-card';
     var urgentBadge = urgent ? '<span class="badge urgent">URGENT</span>' : '';
@@ -533,8 +603,8 @@ function renderList() {
     } else if (st === 'accepted') {
       out += '<button type="button" class="btn-act btn-complete" onclick="changeStatus(\'' + a.id + '\', \'completed\')">Mark Completed</button>';
       out += '<button type="button" class="btn-act btn-cancel" onclick="changeStatus(\'' + a.id + '\', \'cancelled\')">Cancel</button>';
-      out += '<button type="button" class="btn-act" style="background:#7c3aed;" onclick="openRxPage(\'' + a.id + '\')">Create Rx PDF</button>';
-      out += '<button type="button" class="btn-act" style="background:#0f766e;" onclick="openInEmr(\'' + a.id + '\')">Open in EMR</button>';
+      out += '<button type="button" class="btn-act btn-rx" onclick="openRxPage(\'' + a.id + '\')">Create Rx PDF</button>';
+      out += '<button type="button" class="btn-act btn-emr" onclick="openInEmr(\'' + a.id + '\')">Open in EMR</button>';
     }
     out += '</div>';
 
@@ -542,7 +612,7 @@ function renderList() {
       out += '<div class="pay-box">';
       out += '<input type="number" id="amt_' + a.id + '" value="' + defaultFee + '" style="width:80px;">';
       out += '<select id="mtd_' + a.id + '"><option value="cash">Cash</option><option value="upi">UPI</option></select>';
-      out += '<button type="button" class="btn-act" style="background:#0f766e;" onclick="savePay(\'' + a.id + '\')">Mark Paid</button>';
+      out += '<button type="button" class="btn-act btn-accept" onclick="savePay(\'' + a.id + '\')">Mark Paid</button>';
       out += '</div>';
     }
 
@@ -634,6 +704,36 @@ function openInEmr(id) {
     concern: a.concern || ''
   };
   window.open('/emr/#patient=' + encodeURIComponent(JSON.stringify(payload)), '_blank', 'noopener');
+}
+
+var deferredInstallPrompt = null;
+var installAppBtn = document.getElementById('installAppBtn');
+
+window.addEventListener('beforeinstallprompt', function(event) {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  installAppBtn.classList.add('visible');
+});
+
+installAppBtn.addEventListener('click', async function() {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  await deferredInstallPrompt.userChoice;
+  deferredInstallPrompt = null;
+  installAppBtn.classList.remove('visible');
+});
+
+window.addEventListener('appinstalled', function() {
+  deferredInstallPrompt = null;
+  installAppBtn.classList.remove('visible');
+});
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('/admin-sw.js').catch(function(error) {
+      console.error('Admin service worker registration failed:', error);
+    });
+  });
 }
 </script>
 </body>

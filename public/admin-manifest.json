@@ -1,0 +1,16 @@
+{
+  "name": "Prithvi Clinic Reception",
+  "short_name": "Clinic Desk",
+  "start_url": "/admin.html",
+  "scope": "/admin.html",
+  "display": "standalone",
+  "background_color": "#e6ebf2",
+  "theme_color": "#e6ebf2",
+  "icons": [
+    {
+      "src": "/Images/logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
