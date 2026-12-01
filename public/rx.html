@@ -44,6 +44,7 @@
   }
   .btn-pdf { background: #2563eb; color: #fff; }
   .btn-wa { background: #16a34a; color: #fff; }
+  .btn-emr { background: #0f766e; color: #fff; }
   .btn-back { background: #334155; color: #fff; }
   .btn-add { background: #0f766e; color: #fff; width: 100%; justify-content: center; padding: 11px; margin-top: 8px; }
 
@@ -480,6 +481,7 @@
     <a href="/admin.html" class="btn btn-back"><i class="fa-solid fa-arrow-left"></i> Dashboard</a>
     <button type="button" class="btn btn-pdf" onclick="savePdf()"><i class="fa-solid fa-print"></i> Save / Print PDF</button>
     <button type="button" class="btn btn-wa" onclick="openWhatsAppShare()"><i class="fa-brands fa-whatsapp"></i> Send on WhatsApp</button>
+    <button type="button" class="btn btn-emr" onclick="saveToPrivateEmr()"><i class="fa-solid fa-shield-halved"></i> Save to Private EMR</button>
   </div>
 </div>
 
@@ -917,6 +919,35 @@
     window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
   }
 
+  function saveToPrivateEmr() {
+    const payload = {
+      name: document.getElementById('inName').value.trim(),
+      phone: document.getElementById('inPhone').value.trim(),
+      age: document.getElementById('inAge').value.trim(),
+      sex: document.getElementById('inSex').value,
+      address: document.getElementById('inAddress').value.trim(),
+      date: document.getElementById('inDate').value,
+      patientNo: document.getElementById('inPatientNo').value.trim(),
+      bp: document.getElementById('inBp').value.trim(),
+      pr: document.getElementById('inPr').value.trim(),
+      temp: document.getElementById('inTemp').value.trim(),
+      complaints: document.getElementById('inComplaints').value.trim(),
+      medicines: medicines.map(medicine => ({
+        name: medicine.name,
+        dose: medicine.dose,
+        timing: medicine.timing,
+        duration: medicine.duration
+      })),
+      advice: document.getElementById('inAdvice').value.trim(),
+      followUpDate: document.getElementById('inFollowup').value
+    };
+    if (!payload.name || !payload.phone) {
+      alert('Enter the patient name and phone number before saving to the EMR.');
+      return;
+    }
+    window.open('/emr/#rx=' + encodeURIComponent(JSON.stringify(payload)), '_blank', 'noopener');
+  }
+
   window.addEventListener('DOMContentLoaded', () => {
     loadSavedMeds();
     if (DOCTOR_REG_NO) {
@@ -925,14 +956,45 @@
       regEl.style.display = 'block';
     }
 
-    // Auto-fill from admin.html URL params
+    // Prefer the private fragment handoff; accept query fields for compatibility.
     const q = new URLSearchParams(window.location.search);
-    document.getElementById('inName').value = q.get('name') || '';
-    document.getElementById('inPhone').value = q.get('phone') || '';
-    document.getElementById('inDate').value = q.get('date') || getTodayIst();
-    document.getElementById('inPatientNo').value = q.get('patientNo') || '';
-    if (q.get('concern')) {
-      document.getElementById('inComplaints').value = q.get('concern');
+    const hashParams = new URLSearchParams(window.location.hash.slice(1));
+    let bridge = {};
+    const bridgeValue = hashParams.get('rx') || hashParams.get('patient');
+    if (bridgeValue) {
+      try {
+        bridge = JSON.parse(bridgeValue);
+      } catch (error) {
+        console.error('Could not read the private EMR handoff payload.', error);
+      }
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+    const value = (key, fallback = '') => bridge[key] != null ? String(bridge[key]) : q.get(key) || fallback;
+    document.getElementById('inName').value = value('name');
+    document.getElementById('inPhone').value = value('phone');
+    document.getElementById('inAge').value = value('age');
+    const incomingSex = value('sex');
+    document.getElementById('inSex').value = ({ Male: 'M', Female: 'F' })[incomingSex] || incomingSex;
+    document.getElementById('inAddress').value = value('address');
+    document.getElementById('inDate').value = value('date', getTodayIst());
+    document.getElementById('inPatientNo').value = value('patientNo');
+    document.getElementById('inBp').value = value('bp');
+    document.getElementById('inPr').value = value('pr');
+    document.getElementById('inTemp').value = value('temp');
+    const complaints = value('complaints', value('concern'));
+    if (complaints) {
+      document.getElementById('inComplaints').value = complaints;
+    }
+    document.getElementById('inAdvice').value = value('advice');
+    document.getElementById('inFollowup').value = value('followUpDate');
+    if (Array.isArray(bridge.medicines)) {
+      medicines = bridge.medicines.filter(medicine => medicine && medicine.name).map(medicine => ({
+        name: String(medicine.name),
+        dose: String(medicine.dose || '—'),
+        timing: String(medicine.timing || '—'),
+        duration: String(medicine.duration || '—')
+      }));
+      renderMedicines();
     }
     syncPreview();
   });

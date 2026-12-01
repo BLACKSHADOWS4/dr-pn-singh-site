@@ -4,8 +4,8 @@
   "start_url": "/emr/",
   "scope": "/emr/",
   "display": "standalone",
-  "background_color": "#f8fafc",
-  "theme_color": "#0f766e",
+  "background_color": "#070b14",
+  "theme_color": "#070b14",
   "description": "Private clinical records for Dr. Prithvi Nath Singh.",
   "icons": [
     {

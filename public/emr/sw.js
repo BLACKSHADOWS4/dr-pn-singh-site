@@ -1,4 +1,4 @@
-const CACHE_NAME = "prithvi-private-emr-shell-v2";
+const CACHE_NAME = "prithvi-private-emr-shell-v3";
 const APP_SHELL = [
   "/emr/",
   "/emr/index.html",
@@ -7,7 +7,7 @@ const APP_SHELL = [
   "/emr/emr.js",
   "/emr/manifest.json"
 ];
-const REFRESH_ONLINE = new Set(["/emr/config.js", "/emr/emr.js"]);
+const REFRESH_ONLINE = new Set(["/emr/index.html", "/emr/config.js", "/emr/style.css", "/emr/emr.js"]);
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

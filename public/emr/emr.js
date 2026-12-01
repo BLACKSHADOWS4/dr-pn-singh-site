@@ -12,6 +12,7 @@
   const topbar = document.getElementById("topbar");
   const modalRoot = document.getElementById("modal-root");
   const toastRoot = document.getElementById("toast-root");
+  let pendingBridge = null;
   const state = {
     token: "",
     user: null,
@@ -105,6 +106,11 @@
     topbar.classList.remove("hidden");
     document.getElementById("settings-button").classList.remove("hidden");
     document.getElementById("lock-button").classList.remove("hidden");
+    const avatar = document.getElementById("doctor-avatar");
+    avatar.textContent = state.user && state.user.name
+      ? state.user.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()
+      : "PS";
+    avatar.title = state.user && state.user.email ? state.user.email : "Doctor profile";
     if (state.screen === "detail" && state.patient) renderDetail();
     else renderHome();
     refreshIcons();
@@ -220,6 +226,7 @@
             <a class="emr-btn emr-btn-secondary no-underline" href="tel:${escapeHtml(patient.phone)}">${icon("phone")} Call</a>
             <a class="emr-btn emr-btn-secondary no-underline" href="https://wa.me/91${escapeHtml(patient.phone)}" target="_blank" rel="noopener noreferrer">${icon("message-circle")} WhatsApp</a>
             <button class="emr-btn emr-btn-secondary" data-action="edit-patient" type="button">${icon("user-round-pen")} Edit Patient</button>
+            <button class="emr-btn emr-btn-primary" data-action="create-rx" type="button">${icon("file-plus-2")} Create Digital Rx</button>
           </div>
         </div>
         ${patient.allergies ? `<div class="mt-5 flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950">${icon("triangle-alert")}<div><p class="font-bold">Allergies / Red Flags</p><p class="mt-1 whitespace-pre-wrap text-sm">${escapeHtml(patient.allergies)}</p></div></div>` : ""}
@@ -280,10 +287,12 @@
 
   function attachmentCard(file) {
     const isPdf = file.mimeType === "application/pdf" || /\.pdf$/i.test(file.name || "");
+    const isImage = (file.mimeType || "").startsWith("image/");
+    const fileIcon = isPdf ? "file-text" : isImage ? "image" : "file-code-2";
     const date = file.modifiedTime ? new Date(file.modifiedTime).toLocaleDateString() : "Date unavailable";
     return `<article class="emr-card p-4">
       <button class="flex min-h-14 w-full items-center gap-3 text-left" data-action="preview-file" data-id="${escapeHtml(file.id)}" type="button">
-        <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl ${isPdf ? "bg-red-50 text-red-700" : "bg-teal-50 text-teal-800"}">${icon(isPdf ? "file-text" : "image")}</span>
+        <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl ${isPdf ? "bg-red-50 text-red-700" : "bg-teal-50 text-teal-800"}">${icon(fileIcon)}</span>
         <span class="min-w-0 flex-1"><span class="block truncate font-semibold">${escapeHtml(file.name)}</span><span class="mt-1 block text-xs text-slate-500">${escapeHtml(date)}</span></span>
       </button>
       <div class="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
@@ -341,11 +350,12 @@
     if (focusable) focusable.focus();
   }
 
-  function patientForm(patient = null) {
-    const editing = Boolean(patient);
-    renderModal(editing ? "Edit Patient" : "New Patient", `<form id="patient-form" class="space-y-4">
+  function patientForm(patient = null, editing = Boolean(patient)) {
+    renderModal(editing ? "Edit Patient" : "New Patient", `<form id="patient-form" class="space-y-4" data-editing="${editing}">
       <div><label class="emr-label" for="p-name">Full Name <span class="text-red-700">*</span></label><input id="p-name" name="name" class="emr-input" required maxlength="120" value="${escapeHtml(patient && patient.name)}"></div>
-      <div class="grid gap-4 sm:grid-cols-2"><div><label class="emr-label" for="p-phone">Phone <span class="text-red-700">*</span></label><input id="p-phone" name="phone" class="emr-input" type="tel" inputmode="tel" autocomplete="tel" required value="${escapeHtml(patient && patient.phone)}" placeholder="10-digit mobile number"></div>
+      <div class="grid gap-4 sm:grid-cols-2"><div><label class="emr-label" for="p-phone">Phone <span class="text-red-700">*</span></label><input id="p-phone" name="phone" class="emr-input" type="tel" inputmode="tel" autocomplete="tel" required value="${escapeHtml(patient && patient.phone)}" placeholder="10-digit mobile number">
+        <div id="existing-patient-banner" class="existing-patient-banner mt-3 hidden" role="status"><p class="text-sm font-semibold">Patient already exists in EMR</p><button id="open-existing-patient" class="emr-btn emr-btn-secondary mt-2 min-h-10 px-3 text-sm" type="button" data-action="open-existing-patient">Open Existing Record</button></div>
+      </div>
         <div><label class="emr-label" for="p-age">Age</label><input id="p-age" name="age" class="emr-input" type="number" min="0" max="120" value="${escapeHtml(patient && patient.age)}"></div>
         <div><label class="emr-label" for="p-sex">Sex</label><select id="p-sex" name="sex" class="emr-input"><option value="">Not specified</option>${["M", "F", "Other"].map((sex) => `<option value="${sex}" ${patient && patient.sex === sex ? "selected" : ""}>${sex === "M" ? "Male" : sex === "F" ? "Female" : "Other"}</option>`).join("")}</select></div>
         <div><label class="emr-label" for="p-blood">Blood Group</label><input id="p-blood" name="bloodGroup" class="emr-input" maxlength="8" value="${escapeHtml(patient && patient.bloodGroup)}" placeholder="e.g. O+"></div></div>
@@ -354,10 +364,24 @@
       <div><label class="emr-label" for="p-diagnosis">Primary Diagnosis</label><input id="p-diagnosis" name="primaryDiagnosis" class="emr-input" maxlength="300" value="${escapeHtml(patient && patient.primaryDiagnosis)}"></div>
       <div class="flex flex-col-reverse justify-end gap-2 border-t border-slate-100 pt-4 sm:flex-row"><button class="emr-btn emr-btn-secondary" data-action="close-modal" type="button">Cancel</button><button class="emr-btn emr-btn-primary" type="submit">${editing ? "Save Changes" : "Create Patient Record"}</button></div>
     </form>`);
+    const form = document.getElementById("patient-form");
+    const phone = form.elements.namedItem("phone");
+    const current = state.index.find((item) => normalizePhone(item.phone) === normalizePhone(phone.value));
+    if (!editing && current) showExistingPatient(current);
   }
 
-  function visitForm(visit = null) {
-    const editing = Boolean(visit);
+  function showExistingPatient(patient) {
+    const banner = document.getElementById("existing-patient-banner");
+    const button = document.getElementById("open-existing-patient");
+    const submit = document.querySelector("#patient-form button[type='submit']");
+    if (!banner || !button || !submit) return;
+    banner.classList.remove("hidden");
+    button.dataset.folderId = patient.folderId;
+    submit.disabled = true;
+    submit.title = "Open the existing patient record instead of creating a duplicate.";
+  }
+
+  function visitForm(visit = null, editing = Boolean(visit)) {
     const vitals = visit && visit.vitals ? visit.vitals : {};
     renderModal(editing ? "Edit Clinical Visit" : "Add Visit / Clinical Note", `<form id="visit-form" class="space-y-4">
       <div class="grid gap-4 sm:grid-cols-2"><div><label class="emr-label" for="v-date">Visit Date</label><input id="v-date" name="visitDate" class="emr-input" type="date" required value="${escapeHtml(visit && visit.visitDate || localDate())}"></div>
@@ -409,10 +433,151 @@
   }
 
   function normalizePhone(value) {
-    let digits = String(value || "").replace(/\D/g, "");
-    if (digits.length === 12 && digits.startsWith("91")) digits = digits.slice(2);
-    if (digits.length === 11 && digits.startsWith("0")) digits = digits.slice(1);
-    return digits;
+    const digits = String(value || "").replace(/\D/g, "");
+    return digits.length >= 10 ? digits.slice(-10) : digits;
+  }
+
+  function patientForPhone(phone) {
+    return state.index.find((patient) => normalizePhone(patient.phone) === phone) || null;
+  }
+
+  async function createDrivePatientRecord(data, phone) {
+    const name = String(data.name || "").trim();
+    if (!name || !/^\d{10}$/.test(phone)) throw new Error("A patient name and valid 10-digit phone number are required.");
+    const folderName = `${phone}_${name.replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 80) || "Patient"}`;
+    const folder = await createFolder(folderName, state.patientsFolderId);
+    await createFolder("attachments", folder.id);
+    const now = new Date().toISOString();
+    const patient = {
+      id: folder.id,
+      folderId: folder.id,
+      name,
+      phone,
+      age: data.age || "",
+      sex: data.sex || "",
+      address: data.address || "",
+      bloodGroup: data.bloodGroup || "",
+      allergies: data.allergies || "",
+      primaryDiagnosis: data.primaryDiagnosis || "",
+      createdAt: now,
+      updatedAt: now
+    };
+    await createJsonFile("patient.json", patient, folder.id);
+    await createJsonFile("visits.json", [], folder.id);
+    await saveIndexEntry({
+      folderId: folder.id,
+      name: patient.name,
+      phone,
+      age: patient.age,
+      sex: patient.sex,
+      primaryDiagnosis: patient.primaryDiagnosis,
+      lastVisitDate: "",
+      nextFollowUpDate: ""
+    });
+    return patient;
+  }
+
+  function medicineSummary(medicines, advice) {
+    const lines = (Array.isArray(medicines) ? medicines : []).map((medicine, index) => {
+      const name = String(medicine.name || "").trim();
+      if (!name) return "";
+      return `${index + 1}. ${name} — ${medicine.dose || "—"} | ${medicine.timing || "—"} | ${medicine.duration || "—"}`;
+    }).filter(Boolean);
+    if (advice) lines.push(`Advice: ${advice}`);
+    return lines.join("\n");
+  }
+
+  function clinicalRxHtml(patient, payload, visit, summary) {
+    const medicines = (Array.isArray(payload.medicines) ? payload.medicines : []).map((medicine, index) =>
+      `<tr><td>${index + 1}. ${escapeHtml(medicine.name || "")}</td><td>${escapeHtml(medicine.dose || "—")}</td><td>${escapeHtml(medicine.timing || "—")}</td><td>${escapeHtml(medicine.duration || "—")}</td></tr>`
+    ).join("");
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prescription - ${escapeHtml(patient.name)}</title><style>
+      *{box-sizing:border-box}body{margin:0;padding:32px;background:#f1f5f9;color:#0f172a;font:15px/1.55 Arial,sans-serif}.sheet{max-width:780px;margin:auto;padding:36px;background:#fff;border:1px solid #cbd5e1;border-radius:16px}.head{border-bottom:2px solid #0f766e;padding-bottom:18px}.clinic{color:#0f766e;font-size:12px;font-weight:bold;letter-spacing:2px}.doctor{margin:5px 0;font-size:24px}.muted{color:#475569}.section{margin-top:22px}.section h2{margin:0 0 8px;font-size:16px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 20px}.vitals{padding:12px;background:#f8fafc;border-radius:8px}table{width:100%;border-collapse:collapse}th,td{text-align:left;border-bottom:1px solid #e2e8f0;padding:9px 6px;font-size:14px}.advice{white-space:pre-wrap}@media print{body{padding:0;background:#fff}.sheet{border:0;border-radius:0;max-width:none;padding:20px}}</style></head>
+      <body><main class="sheet"><header class="head"><div class="clinic">NEURO-PSYCHIATRY CLINIC · GORAKHPUR</div><h1 class="doctor">Dr. Prithvi Nath Singh</h1><div class="muted">Consultant Neuropsychiatrist · Private clinical prescription</div></header>
+      <section class="section"><h2>Patient Details</h2><div class="grid"><div><b>Name:</b> ${escapeHtml(patient.name)}</div><div><b>Phone:</b> ${escapeHtml(patient.phone)}</div><div><b>Age / Sex:</b> ${escapeHtml(patient.age || "—")} / ${escapeHtml(patient.sex || "—")}</div><div><b>Date:</b> ${escapeHtml(visit.visitDate)}</div><div><b>Address:</b> ${escapeHtml(patient.address || "—")}</div><div><b>Patient No.:</b> ${escapeHtml(payload.patientNo || "—")}</div></div></section>
+      <section class="section"><h2>Vitals</h2><div class="vitals">BP: ${escapeHtml(visit.vitals.bp || "—")} &nbsp; · &nbsp; PR: ${escapeHtml(visit.vitals.pr || "—")} &nbsp; · &nbsp; Temp: ${escapeHtml(visit.vitals.temp || "—")}</div></section>
+      <section class="section"><h2>Chief Complaints / Diagnosis</h2><div>${escapeHtml(visit.chiefComplaints || "—")}</div></section>
+      <section class="section"><h2>Medicines</h2>${medicines ? `<table><thead><tr><th>Medicine</th><th>Dose</th><th>Timing</th><th>Duration</th></tr></thead><tbody>${medicines}</tbody></table>` : `<p class="muted">No medicines listed.</p>`}</section>
+      ${payload.advice ? `<section class="section"><h2>Advice</h2><div class="advice">${escapeHtml(payload.advice)}</div></section>` : ""}
+      ${visit.followUpDate ? `<section class="section"><h2>Next Follow-up</h2><div>${escapeHtml(visit.followUpDate)}</div></section>` : ""}
+      <section class="section"><h2>Prescription Summary</h2><div class="advice">${escapeHtml(summary || "—")}</div></section>
+      <footer class="section muted">Please do not change or stop medicines without consulting your doctor.</footer></main></body></html>`;
+  }
+
+  async function importOnlinePrescription(payload) {
+    const phone = normalizePhone(payload.phone);
+    if (!/^\d{10}$/.test(phone)) throw new Error("Online prescription import requires a valid 10-digit phone number.");
+    if (!String(payload.name || "").trim()) throw new Error("Online prescription import requires a patient name.");
+
+    const existing = patientForPhone(phone);
+    let patient;
+    let visits;
+    if (existing) {
+      const patientFile = await getChildFile(existing.folderId, "patient.json");
+      const visitsFile = await getChildFile(existing.folderId, "visits.json");
+      if (!patientFile || !visitsFile) throw new Error("Existing patient's Drive data files are missing.");
+      patient = await readJsonFile(patientFile.id);
+      visits = await readJsonFile(visitsFile.id);
+      if (!Array.isArray(visits)) throw new Error("Existing patient's visits.json is not a valid visit list.");
+      patient.folderId = existing.folderId;
+    } else {
+      patient = await createDrivePatientRecord({
+        name: payload.name,
+        age: payload.age,
+        sex: payload.sex,
+        address: payload.address,
+        primaryDiagnosis: payload.complaints
+      }, phone);
+      visits = [];
+    }
+
+    patient.age = patient.age || payload.age || "";
+    patient.sex = patient.sex || payload.sex || "";
+    patient.address = patient.address || payload.address || "";
+    patient.primaryDiagnosis = patient.primaryDiagnosis || payload.complaints || "";
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(payload.date || "")) ? payload.date : localDate();
+    const medicines = Array.isArray(payload.medicines) ? payload.medicines : [];
+    const summary = medicineSummary(medicines, payload.advice);
+    const now = new Date().toISOString();
+    const visit = {
+      id: crypto.randomUUID(),
+      visitDate: date,
+      visitMode: "Online",
+      chiefComplaints: payload.complaints || "",
+      privateClinicalNotes: "",
+      vitals: { bp: payload.bp || "", pr: payload.pr || "", temp: payload.temp || "", weight: "" },
+      diagnosis: payload.complaints || "",
+      medicinesSummary: summary,
+      followUpDate: payload.followUpDate || "",
+      createdAt: now
+    };
+    visits = [...visits, visit];
+    patient.updatedAt = now;
+    const visitsFile = await getChildFile(patient.folderId, "visits.json");
+    if (!visitsFile) throw new Error("Could not find visits.json for this patient.");
+    await updateJsonFile(visitsFile.id, visits);
+    state.patient = patient;
+    state.visits = visits;
+    await updatePatientFiles(patient);
+
+    const attachmentFolder = await findOrCreateFolder("attachments", patient.folderId);
+    const safeName = patient.name.replace(/[^a-zA-Z0-9_-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 80) || "Patient";
+    const safeDate = date.replace(/[^0-9-]/g, "");
+    const html = clinicalRxHtml(patient, payload, visit, summary);
+    await uploadMultipart(
+      { name: `Rx_${safeName}_${safeDate}.html`, mimeType: "text/html", parents: [attachmentFolder.id] },
+      new Blob([html], { type: "text/html" }),
+      "text/html"
+    );
+
+    state.patient = patient;
+    state.visits = visits;
+    state.screen = "detail";
+    state.tab = "attachments";
+    await loadAttachments();
+    await refreshDashboardStats();
+    render();
+    toast("Online Prescription saved to Patient EMR");
   }
 
   async function onPatientSubmit(form) {
@@ -538,8 +703,10 @@
       state.tab = "visits";
       await loadAttachments();
       render();
+      return true;
     } catch (error) {
       showError(error);
+      return false;
     }
   }
 
@@ -624,10 +791,11 @@
     const blob = await response.blob();
     state.previewUrl = URL.createObjectURL(blob);
     const isPdf = file.mimeType === "application/pdf" || /\.pdf$/i.test(file.name || "");
+    const isHtml = file.mimeType === "text/html" || /\.html?$/i.test(file.name || "");
     renderModal(escapeHtml(file.name), `<div class="space-y-4">
       <div class="flex items-center justify-between gap-3"><p class="text-sm text-slate-600">${escapeHtml(file.mimeType || "File")} · ${escapeHtml(file.modifiedTime ? new Date(file.modifiedTime).toLocaleString() : "Date unavailable")}</p>
         ${file.webViewLink ? `<a class="text-sm font-semibold text-teal-800 underline" href="${escapeHtml(file.webViewLink)}" target="_blank" rel="noopener noreferrer">Open in Drive</a>` : ""}</div>
-      ${isPdf ? `<iframe class="h-[65vh] w-full rounded-lg border border-slate-200" src="${state.previewUrl}" title="PDF preview"></iframe>` : `<img class="mx-auto max-h-[68vh] max-w-full rounded-lg object-contain" src="${state.previewUrl}" alt="${escapeHtml(file.name)}">`}
+      ${isPdf || isHtml ? `<iframe class="h-[65vh] w-full rounded-lg border border-slate-200 bg-white" src="${state.previewUrl}" title="${isPdf ? "PDF" : "Clinical prescription"} preview" ${isHtml ? 'sandbox=""' : ""}></iframe>` : `<img class="mx-auto max-h-[68vh] max-w-full rounded-lg object-contain" src="${state.previewUrl}" alt="${escapeHtml(file.name)}">`}
     </div>`, true);
   }
 
@@ -661,6 +829,101 @@
 
   function queryEscape(value) {
     return String(value).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+  }
+
+  function parseBridgePayload(raw) {
+    const candidates = [raw];
+    try { candidates.push(decodeURIComponent(raw)); } catch (_) {}
+    for (const candidate of candidates) {
+      try {
+        const value = JSON.parse(candidate);
+        if (value && typeof value === "object" && !Array.isArray(value)) return value;
+      } catch (_) {}
+    }
+
+    const encoded = String(raw || "").replace(/ /g, "+").replace(/-/g, "+").replace(/_/g, "/");
+    try {
+      const binary = atob(encoded);
+      const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+      const value = JSON.parse(new TextDecoder().decode(bytes));
+      if (value && typeof value === "object" && !Array.isArray(value)) return value;
+    } catch (_) {}
+    throw new Error("The shared patient or prescription link is invalid or incomplete.");
+  }
+
+  function clearBridgeHash() {
+    history.replaceState(null, "", `${location.pathname}${location.search}`);
+  }
+
+  function readBridgeHash() {
+    if (!location.hash || location.hash.length < 2) return null;
+    const params = new URLSearchParams(location.hash.slice(1));
+    const type = params.has("rx") ? "rx" : params.has("patient") ? "patient" : "";
+    if (!type) return null;
+
+    try {
+      const payload = parseBridgePayload(params.get(type));
+      clearBridgeHash();
+      return { type, payload };
+    } catch (error) {
+      clearBridgeHash();
+      throw error;
+    }
+  }
+
+  function captureIncomingHash() {
+    try {
+      pendingBridge = readBridgeHash();
+    } catch (error) {
+      showError(error);
+    }
+  }
+
+  async function handleIncomingHash() {
+    let incoming = pendingBridge;
+    pendingBridge = null;
+    if (!incoming) {
+      try {
+        incoming = readBridgeHash();
+      } catch (error) {
+        showError(error);
+        return;
+      }
+    }
+    if (!incoming) return;
+    const { type, payload } = incoming;
+
+    try {
+      if (type === "rx") {
+        await importOnlinePrescription(payload);
+        return;
+      }
+
+      const phone = normalizePhone(payload.phone);
+      if (!/^\d{10}$/.test(phone) || !String(payload.name || "").trim()) {
+        throw new Error("Patient auto-fill requires a name and valid 10-digit phone number.");
+      }
+      const existing = patientForPhone(phone);
+      if (existing) {
+        const opened = await openPatient(existing.folderId);
+        if (opened && (payload.date || payload.mode || payload.concern)) {
+          visitForm({
+            visitDate: /^\d{4}-\d{2}-\d{2}$/.test(String(payload.date || "")) ? payload.date : localDate(),
+            visitMode: /online/i.test(payload.mode || "") ? "Online" : "In-clinic",
+            chiefComplaints: payload.concern || ""
+          }, false);
+        }
+      } else {
+        state.screen = "home";
+        patientForm({
+          name: String(payload.name).trim(),
+          phone,
+          primaryDiagnosis: payload.concern || ""
+        }, false);
+      }
+    } catch (error) {
+      showError(error);
+    }
   }
 
   async function listFiles(query) {
@@ -812,6 +1075,7 @@
             return;
           }
           await initializeDrive();
+          await handleIncomingHash();
         } catch (error) {
           await signOut(false);
           showError(error);
@@ -899,6 +1163,34 @@
       } else if (action === "open-patient") {
         app.innerHTML = `<div class="grid min-h-64 place-items-center text-slate-600">${icon("loader-circle")} Loading patient record from Drive...</div>`;
         await openPatient(button.dataset.folderId);
+      } else if (action === "open-existing-patient") {
+        modalRoot.innerHTML = "";
+        await openPatient(button.dataset.folderId);
+      } else if (action === "create-rx") {
+        const patient = state.patient;
+        const payload = {
+          name: patient.name || "",
+          phone: patient.phone || "",
+          age: patient.age || "",
+          sex: patient.sex || "",
+          address: patient.address || "",
+          complaints: patient.primaryDiagnosis || ""
+        };
+        window.open(`/rx.html#rx=${encodeURIComponent(JSON.stringify(payload))}`, "_blank", "noopener");
+      } else if (action === "focus-search") {
+        if (state.screen !== "home") {
+          state.screen = "home";
+          render();
+        }
+        const search = document.getElementById("patient-search");
+        if (search) search.focus();
+      } else if (action === "sync-drive") {
+        const index = await readJsonFile(state.indexFileId);
+        if (!Array.isArray(index)) throw new Error("Drive index.json is not a valid patient list.");
+        state.index = index;
+        await refreshDashboardStats();
+        render();
+        toast("Drive records synced.");
       } else if (action === "back-home") {
         state.screen = "home";
         state.patient = null;
@@ -1007,6 +1299,21 @@
       const input = document.getElementById("patient-search");
       input.focus();
       input.setSelectionRange(selection, selection);
+    } else if (event.target.id === "p-phone") {
+      const phone = normalizePhone(event.target.value);
+      const existing = /^\d{10}$/.test(phone) ? patientForPhone(phone) : null;
+      const banner = document.getElementById("existing-patient-banner");
+      const button = document.getElementById("open-existing-patient");
+      const submit = document.querySelector("#patient-form button[type='submit']");
+      if (banner && button && submit && !document.getElementById("patient-form").dataset.editing.includes("true")) {
+        if (existing) showExistingPatient(existing);
+        else {
+          banner.classList.add("hidden");
+          button.removeAttribute("data-folder-id");
+          submit.disabled = false;
+          submit.removeAttribute("title");
+        }
+      }
     }
   });
 
@@ -1045,5 +1352,6 @@
   document.addEventListener("click", (event) => {
     if (event.target.closest("#google-signin")) initializeAuth();
   });
+  captureIncomingHash();
   render();
 })();
