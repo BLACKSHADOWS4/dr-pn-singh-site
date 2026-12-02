@@ -1,4 +1,4 @@
-const CACHE_NAME = "prithvi-clinic-admin-shell-v1";
+const CACHE_NAME = "prithvi-clinic-admin-shell-v2";
 const APP_SHELL = ["/admin.html", "/admin-manifest.json", "/Images/logo.png"];
 
 self.addEventListener("install", (event) => {
