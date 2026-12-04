@@ -7,6 +7,7 @@
     "https://www.googleapis.com/auth/userinfo.email",
     "https://www.googleapis.com/auth/userinfo.profile"
   ].join(" ");
+  const AUTH_SESSION_KEY = "prithvi_emr_google_session";
   const ROOT_NAME = "Dr_Prithvi_Private_EMR";
   const app = document.getElementById("app");
   const topbar = document.getElementById("topbar");
@@ -28,10 +29,14 @@
     showUpcoming: false,
     query: "",
     locked: false,
+    resumeRequired: false,
     installPrompt: null,
     previewUrl: ""
   };
   let tokenClient = null;
+  let pendingAuthRequest = null;
+  let refreshPromise = null;
+  let renewalTimer = null;
 
   const escapeHtml = (value) => String(value == null ? "" : value)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
@@ -114,6 +119,7 @@
     if (state.screen === "detail" && state.patient) renderDetail();
     else renderHome();
     refreshIcons();
+    if (state.resumeRequired) showResumeBanner();
   }
 
   function renderLogin() {
@@ -135,6 +141,7 @@
               <p class="text-slate-600">Sign in with the personal Google account used for the doctor's private Drive.</p>
               <button id="google-signin" class="emr-btn emr-btn-primary mt-6 w-full sm:w-auto" type="button">${icon("log-in")} Sign in with Google</button>
             </div>`}
+          ${state.resumeRequired ? `<div class="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-left" role="status"><p class="text-sm text-amber-950">Resume the saved doctor session${getSavedSession() ? ` for ${escapeHtml(getSavedSession().email)}` : ""}.</p><button class="emr-btn emr-btn-primary mt-3" data-action="resume-session" type="button">${icon("refresh-cw")} Resume Session</button></div>` : ""}
           <div class="mt-7 flex items-start gap-3 rounded-xl border border-teal-100 bg-teal-50 p-4 text-left">
             <span class="mt-0.5 shrink-0 text-teal-800">${icon("shield-check")}</span>
             <p class="text-sm leading-5 text-teal-950"><strong>Stored Exclusively in Your Personal Google Drive.</strong> Patient data is not sent to this website's server. The app shell does not cache clinical records.</p>
@@ -226,6 +233,7 @@
             <a class="emr-btn emr-btn-secondary no-underline" href="tel:${escapeHtml(patient.phone)}">${icon("phone")} Call</a>
             <a class="emr-btn emr-btn-secondary no-underline" href="https://wa.me/91${escapeHtml(patient.phone)}" target="_blank" rel="noopener noreferrer">${icon("message-circle")} WhatsApp</a>
             <button class="emr-btn emr-btn-secondary" data-action="edit-patient" type="button">${icon("user-round-pen")} Edit Patient</button>
+            <button class="emr-btn emr-btn-danger" data-action="delete-patient" type="button">${icon("trash-2")} Delete Patient</button>
             <button class="emr-btn emr-btn-primary" data-action="create-rx" type="button">${icon("file-plus-2")} Create Digital Rx</button>
           </div>
         </div>
@@ -414,6 +422,7 @@
           <button class="emr-btn emr-btn-secondary" type="submit">${pinSet ? "Change PIN" : "Set PIN"}</button>
           ${pinSet ? `<button class="emr-btn emr-btn-danger" data-action="remove-pin" type="button">Remove PIN</button>` : ""}</form></section>
       <section class="border-t border-slate-200 pt-4"><h3 class="font-bold">Drive index</h3><p class="mt-1 text-sm text-slate-600">Rebuild the master patient index by reading patient folders in the app's Drive workspace.</p><button class="emr-btn emr-btn-secondary mt-3" data-action="rebuild-index" type="button">${icon("refresh-cw")} Rebuild Index from Drive</button></section>
+      <section class="border-t border-red-200 pt-4"><h3 class="font-bold text-red-900">Destructive actions</h3><p class="mt-1 text-sm text-slate-600">Move every patient folder in this EMR to Google Drive trash and clear the patient index.</p><button class="emr-btn emr-btn-danger mt-3" data-action="reset-emr-data" type="button">${icon("trash-2")} Reset / Clear All EMR Data</button></section>
       <section class="border-t border-slate-200 pt-4"><button class="emr-btn emr-btn-secondary" data-action="sign-out" type="button">${icon("log-out")} Sign out</button></section>
     </div>`);
   }
@@ -827,6 +836,47 @@
     }
   }
 
+  async function deletePatient() {
+    const patient = state.patient;
+    if (!patient || !window.confirm(`Move ${patient.name}'s complete patient folder to Google Drive trash? This cannot be undone from this app.`)) return;
+    await driveFetch(`/files/${encodeURIComponent(patient.folderId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ trashed: true })
+    });
+    state.index = state.index.filter((entry) => entry.folderId !== patient.folderId);
+    await writeIndex();
+    state.patient = null;
+    state.visits = [];
+    state.attachments = [];
+    state.screen = "home";
+    await refreshDashboardStats();
+    render();
+    toast("Patient folder moved to Drive trash.");
+  }
+
+  async function resetAllEmrData() {
+    if (!window.confirm("Move ALL patient folders in this EMR to Google Drive trash and clear index.json?")) return;
+    if (!window.confirm("Final confirmation: this will remove every patient from the EMR dashboard. Continue?")) return;
+    const folders = await listFiles(`'${queryEscape(state.patientsFolderId)}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
+    for (const folder of folders) {
+      await driveFetch(`/files/${encodeURIComponent(folder.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ trashed: true })
+      });
+    }
+    state.index = [];
+    await writeIndex();
+    state.patient = null;
+    state.visits = [];
+    state.attachments = [];
+    state.monthVisits = 0;
+    state.screen = "home";
+    render();
+    toast(`EMR reset complete. ${folders.length} patient folder${folders.length === 1 ? "" : "s"} moved to Drive trash.`);
+  }
+
   function queryEscape(value) {
     return String(value).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
   }
@@ -927,14 +977,21 @@
   }
 
   async function listFiles(query) {
-    const params = new URLSearchParams({
-      q: query,
-      fields: "files(id,name,mimeType,modifiedTime,webViewLink,size)",
-      pageSize: "1000",
-      orderBy: "name"
-    });
-    const result = await driveFetch(`/files?${params.toString()}`);
-    return result.files || [];
+    const files = [];
+    let pageToken = "";
+    do {
+      const params = new URLSearchParams({
+        q: query,
+        fields: "nextPageToken,files(id,name,mimeType,modifiedTime,webViewLink,size)",
+        pageSize: "1000",
+        orderBy: "name"
+      });
+      if (pageToken) params.set("pageToken", pageToken);
+      const result = await driveFetch(`/files?${params.toString()}`);
+      files.push(...(result.files || []));
+      pageToken = result.nextPageToken || "";
+    } while (pageToken);
+    return files;
   }
 
   async function getChildFile(parentId, name) {
@@ -1010,22 +1067,27 @@
     return await res.json();
   }
 
-  async function driveFetch(path, options = {}) {
+  async function driveFetch(path, options = {}, retried = false) {
     if (!state.token) throw new Error("Your Google sign-in session has expired. Sign in again.");
     const endpoint = path.startsWith("/upload/") ? `https://www.googleapis.com${path}` : `https://www.googleapis.com/drive/v3${path}`;
     const response = await fetch(endpoint, {
       ...options,
       headers: { ...(options.headers || {}), Authorization: `Bearer ${state.token}` }
     });
-    try {
-      return await parseJsonResponse(response);
-    } catch (error) {
-      if (response.status === 401) {
-        await signOut(false);
-        throw new Error("Google sign-in expired. Please sign in again.");
+    if (response.status === 401) {
+      if (retried) {
+        showResumeBanner();
+        throw new Error("Google session could not be refreshed. Select Resume Session to continue.");
       }
-      throw error;
+      try {
+        await renewAccessToken();
+      } catch (_) {
+        showResumeBanner();
+        throw new Error("Google session needs your approval. Select Resume Session to continue.");
+      }
+      return driveFetch(path, options, true);
     }
+    return parseJsonResponse(response);
   }
 
   async function initializeDrive() {
@@ -1044,6 +1106,210 @@
     render();
   }
 
+  function getSavedSession() {
+    try {
+      const session = JSON.parse(localStorage.getItem(AUTH_SESSION_KEY) || "null");
+      return session && typeof session === "object" ? session : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function saveVerifiedSession(tokenResponse, user) {
+    const expiresIn = Number(tokenResponse.expires_in) || 3600;
+    const session = {
+      email: user.email,
+      name: user.name || "",
+      picture: user.picture || "",
+      accessToken: tokenResponse.access_token,
+      expiresAt: Date.now() + expiresIn * 1000,
+      verified: true
+    };
+    localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(session));
+    scheduleSessionRenewal(session);
+    return session;
+  }
+
+  function scheduleSessionRenewal(session) {
+    window.clearTimeout(renewalTimer);
+    if (!session || !session.expiresAt) return;
+    const delay = Math.max(0, Number(session.expiresAt) - Date.now() - 5 * 60 * 1000);
+    renewalTimer = window.setTimeout(() => {
+      renewAccessToken().catch(() => showResumeBanner());
+    }, delay);
+  }
+
+  function showResumeBanner() {
+    state.resumeRequired = true;
+    if (!state.token) {
+      renderLogin();
+      return;
+    }
+    if (document.getElementById("resume-session-banner")) return;
+    const session = getSavedSession();
+    app.insertAdjacentHTML("afterbegin", `<div id="resume-session-banner" class="mb-5 flex flex-col justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950 sm:flex-row sm:items-center" role="status">
+      <p class="text-sm">Your session needs a quick refresh${session && session.email ? ` for ${escapeHtml(session.email)}` : ""}.</p>
+      <button class="emr-btn emr-btn-primary" data-action="resume-session" type="button">${icon("refresh-cw")} Resume Session</button>
+    </div>`);
+    refreshIcons();
+  }
+
+  async function waitForGoogleIdentity() {
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      if (window.google && window.google.accounts && window.google.accounts.oauth2) return true;
+      await new Promise((resolve) => window.setTimeout(resolve, 100));
+    }
+    return false;
+  }
+
+  function ensureTokenClient() {
+    if (tokenClient) return true;
+    if (!CONFIG.GOOGLE_CLIENT_ID || !window.google || !window.google.accounts || !window.google.accounts.oauth2) return false;
+    tokenClient = window.google.accounts.oauth2.initTokenClient({
+      client_id: CONFIG.GOOGLE_CLIENT_ID,
+      scope: SCOPES,
+      callback: handleTokenResponse,
+      error_callback: handleTokenError
+    });
+    return true;
+  }
+
+  function requestAccessToken(prompt, hint, mode) {
+    if (!ensureTokenClient()) return Promise.reject(new Error("Google sign-in is not ready."));
+    if (pendingAuthRequest) return Promise.reject(new Error("A Google sign-in request is already in progress."));
+    return new Promise((resolve, reject) => {
+      pendingAuthRequest = { resolve, reject, mode };
+      try {
+        tokenClient.requestAccessToken({ prompt, hint });
+      } catch (error) {
+        pendingAuthRequest = null;
+        reject(error);
+      }
+    });
+  }
+
+  async function handleTokenResponse(tokenResponse) {
+    const request = pendingAuthRequest;
+    pendingAuthRequest = null;
+    if (!request) return;
+    if (tokenResponse.error || !tokenResponse.access_token) {
+      const error = new Error(tokenResponse.error_description || tokenResponse.error || "Google sign-in did not return an access token.");
+      if (request.mode === "renew" || request.mode === "resume" || request.mode === "restore") showResumeBanner();
+      else showError(error);
+      request.reject(error);
+      return;
+    }
+
+    try {
+      const userResponse = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+        headers: { Authorization: `Bearer ${tokenResponse.access_token}` }
+      });
+      const user = await parseJsonResponse(userResponse);
+      const allowedEmail = String(CONFIG.ALLOWED_DOCTOR_EMAIL || "").trim().toLowerCase();
+      if (allowedEmail && String(user.email || "").toLowerCase() !== allowedEmail) {
+        const error = new Error("This EMR is restricted to the authorized doctor account.");
+        if (request.mode === "signin") {
+          state.token = tokenResponse.access_token;
+          await denyAccess();
+          request.reject(error);
+          return;
+        }
+        throw error;
+      }
+
+      state.token = tokenResponse.access_token;
+      state.user = user;
+      state.resumeRequired = false;
+      saveVerifiedSession(tokenResponse, user);
+      if (request.mode !== "renew") {
+        await initializeDrive();
+        await handleIncomingHash();
+      }
+      request.resolve(tokenResponse);
+    } catch (error) {
+      if (request.mode === "renew" || request.mode === "resume" || request.mode === "restore") {
+        if (request.mode === "restore") state.token = "";
+        showResumeBanner();
+      } else {
+        showError(error);
+      }
+      request.reject(error);
+    }
+  }
+
+  function handleTokenError(error) {
+    const request = pendingAuthRequest;
+    pendingAuthRequest = null;
+    const authError = new Error(error && error.message ? error.message : "Google sign-in was blocked.");
+    if (request && (request.mode === "renew" || request.mode === "resume" || request.mode === "restore")) showResumeBanner();
+    else showError(authError);
+    if (request) request.reject(authError);
+  }
+
+  async function renewAccessToken() {
+    if (refreshPromise) return refreshPromise;
+    const session = getSavedSession();
+    if (!session || session.verified !== true || !session.email) throw new Error("No verified doctor session is available.");
+    refreshPromise = (async () => {
+      if (!await waitForGoogleIdentity()) throw new Error("Google sign-in is not ready.");
+      return requestAccessToken("", session.email, "renew");
+    })();
+    try {
+      return await refreshPromise;
+    } finally {
+      refreshPromise = null;
+    }
+  }
+
+  async function resumeSession() {
+    const session = getSavedSession();
+    if (!session || session.verified !== true || !session.email) {
+      state.resumeRequired = false;
+      renderLogin();
+      return;
+    }
+    state.token = "";
+    state.user = { email: session.email, name: session.name || "", picture: session.picture || "" };
+    state.resumeRequired = true;
+    renderLogin();
+    try {
+      if (!ensureTokenClient() && !await waitForGoogleIdentity()) throw new Error("Google sign-in is not ready.");
+      await requestAccessToken("", session.email, "resume");
+    } catch (_) {
+      state.resumeRequired = true;
+      renderLogin();
+    }
+  }
+
+  async function restoreSavedSession() {
+    const session = getSavedSession();
+    const allowedEmail = String(CONFIG.ALLOWED_DOCTOR_EMAIL || "").trim().toLowerCase();
+    if (!session || session.verified !== true || !session.email || String(session.email).toLowerCase() !== allowedEmail) return;
+
+    state.token = session.accessToken || "";
+    state.user = { email: session.email, name: session.name || "", picture: session.picture || "" };
+    state.resumeRequired = false;
+    render();
+    try {
+      if (!await waitForGoogleIdentity()) throw new Error("Google sign-in is not ready.");
+      if (!ensureTokenClient()) throw new Error("Google sign-in is not configured.");
+      if (!session.accessToken || Number(session.expiresAt) <= Date.now() + 5 * 60 * 1000) {
+        await requestAccessToken("", session.email, "restore");
+      } else {
+        scheduleSessionRenewal(session);
+        await initializeDrive();
+        await handleIncomingHash();
+      }
+    } catch (error) {
+      if (!state.token || Number(session.expiresAt) <= Date.now() + 5 * 60 * 1000) {
+        state.token = "";
+        showResumeBanner();
+      } else {
+        showError(error);
+      }
+    }
+  }
+
   async function findOrCreateFolder(name, parentId) {
     const parentClause = parentId ? `'${queryEscape(parentId)}' in parents and ` : "'root' in parents and ";
     const results = await listFiles(`${parentClause}name = '${queryEscape(name)}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
@@ -1051,39 +1317,14 @@
     return createFolder(name, parentId);
   }
 
-  function initializeAuth() {
-    if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
-      toast("Google sign-in could not load. Check your connection and reload.", "error");
+  async function initializeAuth() {
+    if (!CONFIG.GOOGLE_CLIENT_ID || !await waitForGoogleIdentity()) {
+      toast("Google sign-in could not load. Check your connection and configuration.", "error");
       return;
     }
-    tokenClient = window.google.accounts.oauth2.initTokenClient({
-      client_id: CONFIG.GOOGLE_CLIENT_ID,
-      scope: SCOPES,
-      callback: async (tokenResponse) => {
-        if (tokenResponse.error || !tokenResponse.access_token) {
-          showError(new Error(tokenResponse.error_description || tokenResponse.error || "Google sign-in did not return an access token."));
-          return;
-        }
-        state.token = tokenResponse.access_token;
-        try {
-          const userResponse = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
-            headers: { Authorization: `Bearer ${state.token}` }
-          });
-          state.user = await parseJsonResponse(userResponse);
-          if (CONFIG.ALLOWED_DOCTOR_EMAIL && String(state.user.email || "").toLowerCase() !== CONFIG.ALLOWED_DOCTOR_EMAIL.trim().toLowerCase()) {
-            await denyAccess();
-            return;
-          }
-          await initializeDrive();
-          await handleIncomingHash();
-        } catch (error) {
-          await signOut(false);
-          showError(error);
-        }
-      },
-      error_callback: (error) => showError(new Error(error && error.message ? error.message : "Google sign-in was blocked."))
-    });
-    tokenClient.requestAccessToken({ prompt: "consent" });
+    try {
+      await requestAccessToken("consent", "", "signin");
+    } catch (_) {}
   }
 
   async function denyAccess() {
@@ -1104,6 +1345,8 @@
 
   async function signOut(shouldRender = true) {
     const token = state.token;
+    localStorage.removeItem(AUTH_SESSION_KEY);
+    window.clearTimeout(renewalTimer);
     clearSession();
     if (token) {
       try {
@@ -1127,6 +1370,7 @@
     state.visits = [];
     state.attachments = [];
     state.locked = false;
+    state.resumeRequired = false;
     state.monthVisits = 0;
     if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
     state.previewUrl = "";
@@ -1208,10 +1452,13 @@
           form.dataset.createdAt = visit.createdAt || "";
         }
       } else if (action === "delete-visit") await deleteVisit(button.dataset.id);
+      else if (action === "delete-patient") await deletePatient();
+      else if (action === "reset-emr-data") await resetAllEmrData();
       else if (action === "toggle-upcoming") {
         state.showUpcoming = !state.showUpcoming;
         render();
       } else if (action === "settings") renderSettings();
+      else if (action === "resume-session") await resumeSession();
       else if (action === "rebuild-index") await rebuildIndex();
       else if (action === "remove-pin") {
         localStorage.removeItem("prithvi_emr_pin_hash");
@@ -1345,6 +1592,14 @@
     toast("Prithvi Private EMR installed.");
   });
 
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") return;
+    const session = getSavedSession();
+    if (session && session.verified === true && Number(session.expiresAt) <= Date.now() + 5 * 60 * 1000) {
+      renewAccessToken().catch(() => showResumeBanner());
+    }
+  });
+
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     navigator.serviceWorker.register("/emr/sw.js", { scope: "/emr/" }).catch(showError);
   }
@@ -1354,4 +1609,5 @@
   });
   captureIncomingHash();
   render();
+  restoreSavedSession();
 })();

@@ -22,13 +22,27 @@ mobileMenu?.querySelectorAll('a').forEach(link => {
 
 const dateInputs = document.querySelectorAll('input[name="date"]');
 
-dateInputs.forEach(dateInput => {
-    const today = new Date();
-    const localDate = new Date(
-        today.getTime() - today.getTimezoneOffset() * 60000
-    );
+function getAppTodayIstIso() {
+    return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+}
 
-    dateInput.min = localDate.toISOString().slice(0, 10);
+function getAppTomorrowIstIso() {
+    const [year, month, day] = getAppTodayIstIso().split('-').map(Number);
+    return new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
+}
+
+dateInputs.forEach(dateInput => {
+    const form = dateInput.form;
+    const modeInput = form?.querySelector('select[name="mode"]');
+    const updateMinimumDate = () => {
+        const today = getAppTodayIstIso();
+        const emergency = /emergency/i.test(modeInput?.value || '');
+        dateInput.min = emergency ? today : getAppTomorrowIstIso();
+        if (!emergency && dateInput.value && dateInput.value <= today) dateInput.value = '';
+    };
+    modeInput?.addEventListener('change', updateMinimumDate);
+    form?.addEventListener('reset', () => setTimeout(updateMinimumDate, 0));
+    updateMinimumDate();
 });
 
 
@@ -51,6 +65,16 @@ async function submitForm(form, endpoint, statusEl) {
 
     statusEl.className = 'form-status';
     statusEl.textContent = '';
+
+    const mode = form.querySelector('select[name="mode"]')?.value || '';
+    const appointmentDate = form.querySelector('input[name="date"]')?.value || '';
+    if (endpoint === '/api/appointments' && !/emergency/i.test(mode) && appointmentDate <= getAppTodayIstIso()) {
+        statusEl.className = 'form-status error';
+        statusEl.textContent = document.body.classList.contains('hindi-mode')
+            ? 'नियमित अपॉइंटमेंट पिछली रात बंद हो जाते हैं। आज के तत्काल परामर्श के लिए Emergency चुनें।'
+            : 'Regular appointments close the night before so the doctor can plan the daily schedule. For urgent same-day consultation, please select Emergency.';
+        return null;
+    }
 
     // Phone validation
     const phoneInput = form.querySelector('input[name="phone"]');

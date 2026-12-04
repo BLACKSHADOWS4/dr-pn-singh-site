@@ -461,6 +461,11 @@
         return { todayIso, nowMinutes: currH * 60 + currM };
     }
 
+    function getTomorrowIstIso(todayIso) {
+        const [year, month, day] = todayIso.split('-').map(Number);
+        return new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
+    }
+
     function setupBookingFormLogic() {
         const forms = document.querySelectorAll('#appointmentForm, #appointmentModalForm');
 
@@ -473,14 +478,15 @@
             if (!modeSelect || !dateInput || !timeSelect) return;
 
             const { todayIso } = getIstNow();
-            dateInput.min = todayIso;
+            dateInput.min = /emergency/i.test(modeSelect.value) ? todayIso : getTomorrowIstIso(todayIso);
 
             const updateFormSlots = () => {
                 const isHi = document.body.classList.contains('hindi-mode');
                 const mode = modeSelect.value;
                 const selectedDate = dateInput.value;
                 const { todayIso: currTodayIso, nowMinutes } = getIstNow();
-                dateInput.min = currTodayIso;
+                const isEmergency = /emergency/i.test(mode);
+                dateInput.min = isEmergency ? currTodayIso : getTomorrowIstIso(currTodayIso);
 
                 const prevVal = timeSelect.value;
                 timeSelect.innerHTML = '';
@@ -498,7 +504,6 @@
                     return;
                 }
 
-                const isEmergency = /emergency/i.test(mode);
                 const isOnline = /online/i.test(mode);
 
                 // 24x7 EMERGENCY FLOW (No cutoff, open all days)
@@ -523,13 +528,16 @@
 
                 // STANDARD MODE INFO BANNER
                 const normalFee = isOnline ? 500 : 400;
-                const scheduleSummary = isOnline
-                    ? (isHi
-                        ? `<strong>ऑनलाइन शुल्क: ₹${normalFee}</strong><br>सोम, मंगल, गुरु, शुक्र: दोपहर 3:00 – रात 8:00 बजे | बुध, शनि, रवि: सुबह 11:00 – रात 8:00 बजे<br><small>नोट: हर स्लॉट शुरू होने से 30 मिनट पहले बुकिंग बंद हो जाती है।</small>`
-                        : `<strong>Online Fee: ₹${normalFee}</strong><br>Mon, Tue, Thu, Fri: 3:00 PM – 8:00 PM | Wed, Sat, Sun: 11:00 AM – 8:00 PM<br><small>Note: Booking closes 30 minutes before each slot starts.</small>`)
-                    : (isHi
-                        ? `<strong>क्लीनिक शुल्क: ₹${normalFee}</strong><br>शनिवार: दोपहर 3:00 – रात 8:00 बजे | रविवार: सुबह 11:00 – शाम 7:00 बजे (सोम–शुक्र बंद)<br><small>नोट: हर स्लॉट शुरू होने से 30 मिनट पहले बुकिंग बंद हो जाती है।</small>`
-                        : `<strong>In-clinic Fee: ₹${normalFee}</strong><br>Saturday: 3:00 PM – 8:00 PM | Sunday: 11:00 AM – 7:00 PM (Mon–Fri Closed)<br><small>Note: Booking closes 30 minutes before each slot starts.</small>`);
+                const cutoffNotice = isHi
+                    ? '<br><small>नियमित अपॉइंटमेंट पिछली रात बंद हो जाते हैं ताकि डॉक्टर दैनिक शेड्यूल बना सकें। आज ही तत्काल परामर्श के लिए Emergency चुनें।</small>'
+                    : '<br><small>Regular appointments close the night before so the doctor can plan the daily schedule. For urgent same-day consultation, please select Emergency.</small>';
+                const onlineSummary = isHi
+                    ? `<strong>ऑनलाइन शुल्क: ₹${normalFee}</strong><br>सोम, मंगल, गुरु, शुक्र: दोपहर 3:00 – रात 8:00 बजे | बुध, शनि, रवि: सुबह 11:00 – रात 8:00 बजे<br><small>नोट: हर स्लॉट शुरू होने से 30 मिनट पहले बुकिंग बंद हो जाती है।</small>`
+                    : `<strong>Online Fee: ₹${normalFee}</strong><br>Mon, Tue, Thu, Fri: 3:00 PM – 8:00 PM | Wed, Sat, Sun: 11:00 AM – 8:00 PM<br><small>Note: Booking closes 30 minutes before each slot starts.</small>`;
+                const clinicSummary = isHi
+                    ? `<strong>क्लीनिक शुल्क: ₹${normalFee}</strong><br>शनिवार: दोपहर 3:00 – रात 8:00 बजे | रविवार: सुबह 11:00 – शाम 7:00 बजे (सोम–शुक्र बंद)<br><small>नोट: हर स्लॉट शुरू होने से 30 मिनट पहले बुकिंग बंद हो जाती है।</small>`
+                    : `<strong>In-clinic Fee: ₹${normalFee}</strong><br>Saturday: 3:00 PM – 8:00 PM | Sunday: 11:00 AM – 7:00 PM (Mon–Fri Closed)<br><small>Note: Booking closes 30 minutes before each slot starts.</small>`;
+                const scheduleSummary = (isOnline ? onlineSummary : clinicSummary) + cutoffNotice;
 
                 if (infoBox) {
                     infoBox.className = 'schedule-info-box show';
@@ -541,6 +549,22 @@
                     opt.value = '';
                     opt.textContent = isHi ? 'कृपया पहले तारीख चुनें' : 'Please select a date first';
                     timeSelect.appendChild(opt);
+                    return;
+                }
+
+                if (selectedDate <= currTodayIso) {
+                    dateInput.value = '';
+                    const opt = document.createElement('option');
+                    opt.value = '';
+                    opt.textContent = isHi ? 'कृपया कल या उसके बाद की तारीख चुनें' : 'Please choose tomorrow or a later date';
+                    timeSelect.appendChild(opt);
+                    if (submitBtn) submitBtn.disabled = true;
+                    if (infoBox) {
+                        infoBox.className = 'schedule-info-box show closed-info';
+                        infoBox.innerHTML = isHi
+                            ? '<strong>नियमित अपॉइंटमेंट पिछली रात बंद हो जाते हैं।</strong> आज के तत्काल परामर्श के लिए Emergency चुनें।'
+                            : '<strong>Regular appointments close the night before so the doctor can plan the daily schedule.</strong> For urgent same-day consultation, please select Emergency.';
+                    }
                     return;
                 }
 

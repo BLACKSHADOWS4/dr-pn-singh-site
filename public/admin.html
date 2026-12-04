@@ -34,7 +34,7 @@
   .login-btn { width: 100%; min-height: 48px; padding: 12px; border: 0; border-radius: 12px; background: var(--teal); box-shadow: 5px 5px 10px var(--shadow-low), -5px -5px 10px var(--shadow-high); color: #fff; font-size: 1rem; font-weight: 700; }
   .admin-header { position: sticky; top: max(8px, env(safe-area-inset-top)); z-index: 100; display: flex; justify-content: space-between; align-items: center; gap: 14px; width: min(1280px, 100%); min-height: 68px; margin: 8px auto 0; padding: 12px 18px; border: 1px solid rgba(255,255,255,.55); border-radius: 20px; background: var(--surface); box-shadow: var(--raised); }
   .admin-header h2 { margin: 0; font-size: 1.1rem; letter-spacing: -.02em; }
-  .header-actions { display: flex; align-items: center; gap: 10px; }
+  .header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
   .btn-outline { min-height: 44px; padding: 8px 14px; border: 1px solid rgba(255,255,255,.7); border-radius: 12px; background: var(--surface); box-shadow: 5px 5px 10px var(--shadow-low), -5px -5px 10px var(--shadow-high); color: var(--ink); font-size: .85rem; font-weight: 700; }
   .install-btn { display: none; color: var(--teal); }
   .install-btn.visible { display: inline-flex; align-items: center; gap: 7px; }
@@ -105,6 +105,12 @@
   .btn-emr { background: #5baff9 !important; color: #0a1f44; }
   .pay-box { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(100,116,139,.18); }
   .pay-box input, .pay-box select { min-height: 44px; padding: 7px 10px; border: 0; border-radius: 14px; background: var(--surface); box-shadow: var(--pressed); color: var(--ink); }
+  .btn-locked { cursor: not-allowed; background: #dbe5ed; color: #64748b; box-shadow: none; }
+  .payment-modal-backdrop { position: fixed; inset: 0; z-index: 1100; display: grid; place-items: center; padding: 16px; background: rgba(10,31,68,.55); }
+  .payment-modal { width: min(520px, 100%); max-height: min(92vh, 760px); overflow-y: auto; padding: 24px; border: 1px solid rgba(255,255,255,.8); border-radius: 20px; background: var(--surface); box-shadow: 12px 12px 24px #6d8eaa, -8px -8px 18px #fff; }
+  .payment-qr { display: block; width: 220px; height: 220px; max-width: 100%; margin: 16px auto; padding: 10px; border-radius: 14px; background: white; object-fit: contain; }
+  .upi-id-box { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface); box-shadow: var(--pressed); overflow-wrap: anywhere; }
+  .payment-actions { display: grid; gap: 10px; margin-top: 16px; }
   .wa-series-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(100,116,139,.18); }
   .wa-series-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
   .wa-series-title { color: #334155; font-size: .8rem; font-weight: 800; letter-spacing: .4px; text-transform: uppercase; }
@@ -168,6 +174,7 @@
     <h2>Reception Desk</h2>
     <div class="header-actions">
       <button type="button" id="installAppBtn" class="btn-outline install-btn"><i class="fa-solid fa-download" aria-hidden="true"></i> Install App</button>
+      <button type="button" onclick="clearAllTestData()" class="btn-outline" style="color:#b91c1c;"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Clear All Test Data</button>
       <button type="button" onclick="fetchAppointments()" class="btn-outline">Refresh</button>
       <button type="button" onclick="doLogout()" class="btn-outline" style="color: #dc2626;">Logout</button>
     </div>
@@ -234,6 +241,9 @@
 </div>
 
 <script>
+// Update this constant whenever the clinic UPI ID changes.
+const CLINIC_UPI_ID = "drprithvinath@upi";
+
 // ==========================================
 // GOOGLE CONSENT FORM CONFIG (PRE-FILLED LINK)
 // ==========================================
@@ -347,12 +357,21 @@ function buildConsentFormUrl(a) {
   return GOOGLE_FORM_CONFIG.baseUrl + '?' + params.join('&');
 }
 
-function sendWaStep(id, stepKey) {
+async function sendWaStep(id, stepKey) {
   var a = null;
   for (var i = 0; i < allItems.length; i++) {
     if (allItems[i].id === id) { a = allItems[i]; break; }
   }
   if (!a) return;
+
+  if (stepKey === 'consent' && /online/i.test(a.mode || '') && !(a.paymentDone || (a.payment && a.payment.status === 'paid'))) {
+    alert('Complete Payment step first.');
+    return;
+  }
+  if (stepKey === 'reminder' && !a.consentSent) {
+    alert('Complete Consent Form step first.');
+    return;
+  }
 
   var phone = formatWaPhone(a.phone);
   if (!phone) {
@@ -397,9 +416,14 @@ function sendWaStep(id, stepKey) {
   var waUrl = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(msg);
   window.open(waUrl, '_blank', 'noopener');
 
-  markApptStepDone(id, stepKey);
   openDrawers[id] = true;
-  renderList();
+  if (stepKey === 'consent' || stepKey === 'reminder') {
+    var saved = await saveAppointmentStep(id, stepKey === 'consent' ? 'consentSent' : 'reminderSent');
+    if (!saved) return;
+  } else {
+    markApptStepDone(id, stepKey);
+    renderList();
+  }
 }
 
 function getDaysSince(dateStr) {
@@ -717,6 +741,39 @@ function renderWaButtonsHtml(a) {
   return html;
 }
 
+function renderAppointmentStepsHtml(a) {
+  var online = /online/i.test(a.mode || '');
+  var paid = Boolean(a.paymentDone || (a.payment && a.payment.status === 'paid'));
+  var consentDone = Boolean(a.consentSent);
+  var reminderDone = Boolean(a.reminderSent);
+  var html = '<div class="wa-series-box"><div class="wa-series-head"><span class="wa-series-title">Appointment Steps</span></div><div class="wa-series-grid">';
+
+  if (online) {
+    html += paid
+      ? '<button type="button" class="wa-btn done-step" disabled><span>✓ 1. UPI Payment</span><small>Payment received</small></button>'
+      : '<button type="button" class="wa-btn active-step" onclick="openPaymentModal(\'' + a.id + '\')"><span>1. UPI / Payment</span><small>₹' + getDefaultFee(a) + ' · Open payment details</small></button>';
+  }
+
+  var consentNumber = online ? 2 : 1;
+  var consentLocked = online && !paid;
+  var reminderLocked = !consentDone;
+  var reminderLockReason = online && !paid ? 'Complete Payment step first' : 'Complete Consent Form step first';
+  html += '<button type="button" class="wa-btn ' + (consentLocked ? 'pending-step btn-locked' : consentDone ? 'done-step' : 'active-step') + '" '
+    + (consentLocked ? 'disabled title="Complete Payment step first"' : 'onclick="sendWaStep(\'' + a.id + '\', \'consent\')"') + '>'
+    + '<span>' + (consentDone ? '✓ ' : consentLocked ? '🔒 ' : '') + consentNumber + '. Send Consent Form</span>'
+    + '<small>' + (consentDone ? 'Sent (Tap to resend)' : consentLocked ? 'Complete Payment step first' : 'Google Form via WhatsApp') + '</small></button>';
+
+  var reminderNumber = consentNumber + 1;
+  html += '<button type="button" class="wa-btn ' + (reminderLocked ? 'pending-step btn-locked' : reminderDone ? 'done-step' : 'active-step') + '" '
+    + (reminderLocked ? 'disabled title="' + reminderLockReason + '"' : 'onclick="sendWaStep(\'' + a.id + '\', \'reminder\')"') + '>'
+    + '<span>' + (reminderDone ? '✓ ' : reminderLocked ? '🔒 ' : '') + reminderNumber + '. Send 15-Min Reminder</span>'
+    + '<small>' + (reminderDone ? 'Sent (Tap to resend)' : reminderLocked ? reminderLockReason : 'Before consultation') + '</small></button>';
+
+  html += '</div></div>';
+  if (activeTab === 'followup') html += renderWaButtonsHtml(a);
+  return html;
+}
+
 function renderList() {
   var selDate = document.getElementById('dateFilter').value;
   var q = document.getElementById('searchInput').value.trim().toLowerCase();
@@ -784,11 +841,10 @@ function renderList() {
       out += '<button type="button" class="btn-act btn-complete" onclick="changeStatus(\'' + a.id + '\', \'completed\')">Mark Completed</button>';
       out += '<button type="button" class="btn-act btn-cancel" onclick="changeStatus(\'' + a.id + '\', \'cancelled\')">Cancel</button>';
       out += '<button type="button" class="btn-act btn-rx" onclick="openRxPage(\'' + a.id + '\')">Create Rx PDF</button>';
-      out += '<button type="button" class="btn-act btn-emr" onclick="openInEmr(\'' + a.id + '\')">Open in EMR</button>';
     }
     out += '</div>';
 
-    if (st === 'accepted' && !isPaid) {
+    if (st === 'accepted' && !isPaid && !/online/i.test(a.mode || '')) {
       out += '<div class="pay-box">';
       out += '<input type="number" id="amt_' + a.id + '" value="' + defaultFee + '" style="width:80px;">';
       out += '<select id="mtd_' + a.id + '"><option value="cash">Cash</option><option value="upi">UPI</option></select>';
@@ -796,9 +852,8 @@ function renderList() {
       out += '</div>';
     }
 
-    if (st === 'accepted' || st === 'completed') {
-      out += renderWaButtonsHtml(a);
-    }
+    if (st === 'accepted') out += renderAppointmentStepsHtml(a);
+    else if (st === 'completed') out += renderWaButtonsHtml(a);
 
     out += '</div></div>';
   }
@@ -850,6 +905,138 @@ async function savePay(id) {
   }
 }
 
+function findAppointment(id) {
+  return allItems.find(function(item) { return item.id === id; }) || null;
+}
+
+async function saveAppointmentStep(id, field) {
+  try {
+    var res = await fetch('/api/admin/appointments/' + id, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'x-admin-key': savedKey },
+      body: JSON.stringify({ [field]: true })
+    });
+    var data = await res.json();
+    if (!res.ok || !data.ok) {
+      alert(data.message || 'Could not save appointment step.');
+      return false;
+    }
+    var index = allItems.findIndex(function(item) { return item.id === id; });
+    if (index >= 0) allItems[index] = data.appointment;
+    renderList();
+    return true;
+  } catch (error) {
+    alert('Network error while saving appointment step.');
+    return false;
+  }
+}
+
+function openPaymentModal(id) {
+  var a = findAppointment(id);
+  if (!a) return;
+  var fee = getDefaultFee(a);
+  var upiUri = 'upi://pay?pa=' + encodeURIComponent(CLINIC_UPI_ID)
+    + '&pn=' + encodeURIComponent('Dr Prithvi Nath Singh')
+    + '&am=' + fee + '&cu=INR';
+  var qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=' + encodeURIComponent(upiUri);
+  var message = 'Namaste ' + (a.name || 'Patient') + ' ji, consultation fee for '
+    + (a.mode || 'Online consultation') + ' is ₹' + fee + '. Please pay to UPI ID ' + CLINIC_UPI_ID + '.';
+  var phone = formatWaPhone(a.phone);
+  var whatsappUrl = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(message);
+  var host = document.getElementById('paymentModalRoot');
+  if (!host) {
+    host = document.createElement('div');
+    host.id = 'paymentModalRoot';
+    document.body.appendChild(host);
+  }
+  host.innerHTML = '<div class="payment-modal-backdrop" role="presentation" onclick="if(event.target===this)closePaymentModal()">'
+    + '<section class="payment-modal" role="dialog" aria-modal="true" aria-labelledby="paymentModalTitle">'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><h2 id="paymentModalTitle" style="margin:0;font-size:1.25rem;font-weight:800;">UPI Payment</h2>'
+    + '<button type="button" class="btn-outline" aria-label="Close payment dialog" onclick="closePaymentModal()">×</button></div>'
+    + '<p style="margin:14px 0 4px;"><b>Patient:</b> ' + esc(a.name || '-') + '</p>'
+    + '<p style="margin:4px 0;"><b>Mode:</b> ' + esc(a.mode || 'Online') + '</p>'
+    + '<p style="margin:4px 0;font-size:1.2rem;"><b>Exact fee: ₹' + fee + '</b></p>'
+    + '<img id="paymentQr" class="payment-qr" src="' + esc(qrUrl) + '" alt="UPI payment QR code">'
+    + '<div class="upi-id-box"><strong id="clinicUpiId">' + esc(CLINIC_UPI_ID) + '</strong>'
+    + '<button type="button" class="btn-outline" onclick="copyClinicUpiId()"><i class="fa-regular fa-copy" aria-hidden="true"></i> Copy UPI ID</button></div>'
+    + '<div class="payment-actions"><a class="btn-act btn-accept" style="display:block;text-align:center;text-decoration:none;" href="' + esc(whatsappUrl) + '" target="_blank" rel="noopener noreferrer">Send UPI Details on WhatsApp</a>'
+    + '<button type="button" class="btn-act btn-complete" onclick="markPaymentReceived(\'' + a.id + '\')">Mark Payment Received &amp; Unlock Next Step</button></div>'
+    + '</section></div>';
+  var qrImage = document.getElementById('paymentQr');
+  qrImage.onerror = function() {
+    if (this.dataset.fallback === 'local') return;
+    if (this.dataset.fallback === 'upi') {
+      this.dataset.fallback = 'local';
+      this.src = '/Images/clinic-upi-qr.png';
+    } else {
+      this.dataset.fallback = 'upi';
+      this.src = '/Images/upi-qr.png';
+    }
+  };
+}
+
+function closePaymentModal() {
+  var host = document.getElementById('paymentModalRoot');
+  if (host) host.innerHTML = '';
+}
+
+async function copyClinicUpiId() {
+  try {
+    await navigator.clipboard.writeText(CLINIC_UPI_ID);
+  } catch (error) {
+    var field = document.createElement('textarea');
+    field.value = CLINIC_UPI_ID;
+    document.body.appendChild(field);
+    field.select();
+    document.execCommand('copy');
+    field.remove();
+  }
+  alert('UPI ID copied.');
+}
+
+async function markPaymentReceived(id) {
+  var a = findAppointment(id);
+  if (!a) return;
+  try {
+    var res = await fetch('/api/admin/appointments/' + id + '/payment', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'x-admin-key': savedKey },
+      body: JSON.stringify({ amount: getDefaultFee(a), method: 'upi' })
+    });
+    var data = await res.json();
+    if (!res.ok || !data.ok) {
+      alert(data.message || 'Error saving payment');
+      return;
+    }
+    closePaymentModal();
+    openDrawers[id] = true;
+    await fetchAppointments();
+  } catch (error) {
+    alert('Network error while saving payment.');
+  }
+}
+
+async function clearAllTestData() {
+  if (!confirm('Clear ALL appointments and contact messages from the clinic database and reset the next appointment number to #1? This cannot be undone.')) return;
+  try {
+    var res = await fetch('/api/admin/clear-all', {
+      method: 'POST',
+      headers: { 'x-admin-key': savedKey }
+    });
+    var data = await res.json();
+    if (!res.ok || !data.ok) {
+      alert(data.message || 'Could not clear test data.');
+      return;
+    }
+    allItems = [];
+    openDrawers = {};
+    renderList();
+    alert(data.message || 'Test data cleared.');
+  } catch (error) {
+    alert('Network error while clearing test data.');
+  }
+}
+
 // ==========================================
 // Create Rx PDF
 // ==========================================
@@ -868,22 +1055,6 @@ function openRxPage(id) {
     complaints: a.concern || ''
   };
   window.open('/rx.html#rx=' + encodeURIComponent(JSON.stringify(payload)), '_blank', 'noopener');
-}
-
-function openInEmr(id) {
-  var a = null;
-  for (var i = 0; i < allItems.length; i++) {
-    if (allItems[i].id === id) { a = allItems[i]; break; }
-  }
-  if (!a) return;
-  var payload = {
-    name: a.name || '',
-    phone: a.phone || '',
-    date: a.date || '',
-    mode: a.mode || '',
-    concern: a.concern || ''
-  };
-  window.open('/emr/#patient=' + encodeURIComponent(JSON.stringify(payload)), '_blank', 'noopener');
 }
 
 var deferredInstallPrompt = null;

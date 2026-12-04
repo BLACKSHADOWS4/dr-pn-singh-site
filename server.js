@@ -12,12 +12,15 @@ const app = express();
 // ==========================================
 // DATABASE CONNECTION (VERCEL OPTIMIZED)
 // ==========================================
-const MONGODB_URI = process.env.MONGODB_URI || '';
+const MONGODB_URI = (process.env.MONGODB_URI || '').replace(/\/test(?=\/|\?|$)/i, '');
 async function connectToDatabase() {
     if (mongoose.connection.readyState === 1) return;
     try {
         console.log("Connecting to MongoDB Atlas...");
-        await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
+        await mongoose.connect(MONGODB_URI, {
+            dbName: process.env.MONGODB_DB_NAME || 'clinic',
+            serverSelectionTimeoutMS: 5000
+        });
         console.log("MongoDB Connected Successfully!");
     } catch (err) {
         console.error("Database connection error:", err);
@@ -90,6 +93,9 @@ const appointmentSchema = new mongoose.Schema({
     createdAt: { type: String, default: () => new Date().toISOString() },
     updatedAt: String,
     status: { type: String, default: 'new' },
+    paymentDone: { type: Boolean, default: false },
+    consentSent: { type: Boolean, default: false },
+    reminderSent: { type: Boolean, default: false },
     patientNumber: { type: String, default: null },
     name: String,
     phone: String,
@@ -192,6 +198,11 @@ const todayString = () => {
     return `${p.year}-${p.month}-${p.day}`;
 };
 
+const tomorrowString = () => {
+    const [year, month, day] = todayString().split('-').map(Number);
+    return new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
+};
+
 function indiaNowMinutes() {
     const parts = new Intl.DateTimeFormat('en-GB', {
         timeZone: 'Asia/Kolkata',
@@ -271,11 +282,7 @@ function normalizeDate(text) {
     const [currYear, currMonth, currDay] = currentToday.split('-').map(Number);
 
     if (/^(today|aaj|आज)$/i.test(cleaned)) return currentToday;
-    if (/^(tomorrow|kal|कल)$/i.test(cleaned)) {
-        const tmr = new Date(Date.now() + 24 * 60 * 60 * 1000);
-        const p = indiaDateParts(tmr);
-        return `${p.year}-${p.month}-${p.day}`;
-    }
+    if (/^(tomorrow|kal|कल)$/i.test(cleaned)) return tomorrowString();
 
     if (/^\d{1,2}$/.test(cleaned)) {
         let dayNum = Number(cleaned);
@@ -594,6 +601,14 @@ app.post('/api/appointments', async (req, res) => {
 
     const { isEmergency, fee } = getBookingMeta(mode, time);
 
+    const emergencyMode = /emerg|urgent|priority/i.test(mode);
+    if (!emergencyMode && date <= todayString()) {
+        return res.status(400).json({
+            ok: false,
+            message: 'Regular appointments must be booked for tomorrow or later. For a same-day consultation, please choose Emergency.'
+        });
+    }
+
     if (isEmergency) {
         time = EMERGENCY_TIME_LABEL;
     } else {
@@ -633,6 +648,9 @@ app.post('/api/appointments', async (req, res) => {
         appointmentNumber,
         createdAt: new Date().toISOString(),
         status: 'new',
+        paymentDone: false,
+        consentSent: false,
+        reminderSent: false,
         patientNumber: null,
         name,
         phone,
@@ -709,6 +727,28 @@ app.post('/api/admin/login', (req, res) => {
     return res.status(401).json({ ok: false, success: false, error: 'Invalid admin key' });
 });
 
+app.post('/api/admin/clear-all', admin, async (req, res) => {
+    try {
+        const [appointments, messages] = await Promise.all([
+            Appointment.deleteMany({}),
+            Message.deleteMany({}),
+            Counter.updateOne(
+                { _id: 'appointment_sequence' },
+                { $set: { nextAppointmentNumber: 0 } },
+                { upsert: true }
+            )
+        ]);
+        res.json({
+            ok: true,
+            deletedAppointments: appointments.deletedCount || 0,
+            deletedContacts: messages.deletedCount || 0,
+            message: 'Appointments, contacts, and appointment numbering have been reset.'
+        });
+    } catch (err) {
+        res.status(500).json({ ok: false, message: 'Could not clear clinic test data.' });
+    }
+});
+
 app.get('/api/admin/appointments', admin, async (req, res) => {
     try {
         const { date, status } = req.query;
@@ -733,6 +773,47 @@ app.get('/api/admin/appointments', admin, async (req, res) => {
 app.patch('/api/admin/appointments/:id', admin, async (req, res) => {
     const appointment = await Appointment.findOne({ id: req.params.id });
     if (!appointment) return res.status(404).json({ ok: false, message: 'Appointment not found.' });
+
+    const progressFields = ['paymentDone', 'consentSent', 'reminderSent']
+        .filter(field => Object.prototype.hasOwnProperty.call(req.body || {}, field));
+    if (progressFields.length) {
+        if (progressFields.length !== 1 || req.body[progressFields[0]] !== true) {
+            return res.status(400).json({ ok: false, message: 'Appointment steps can only be completed one at a time.' });
+        }
+        if (appointment.status !== 'accepted') {
+            return res.status(400).json({ ok: false, message: 'Accept the appointment before completing its steps.' });
+        }
+
+        const step = progressFields[0];
+        const isOnline = /online/i.test(appointment.mode || '');
+        if (step === 'paymentDone') {
+            if (!isOnline) return res.status(400).json({ ok: false, message: 'Payment is a required workflow step for Online appointments only.' });
+            appointment.paymentDone = true;
+            appointment.payment = {
+                status: 'paid',
+                amount: appointment.fee || getBookingMeta(appointment.mode).fee,
+                method: 'upi',
+                paidAt: new Date().toISOString()
+            };
+        } else if (step === 'consentSent') {
+            if (isOnline && !appointment.paymentDone && appointment.payment?.status !== 'paid') {
+                return res.status(400).json({ ok: false, message: 'Complete Payment step first.' });
+            }
+            appointment.consentSent = true;
+        } else {
+            if (isOnline && !appointment.paymentDone && appointment.payment?.status !== 'paid') {
+                return res.status(400).json({ ok: false, message: 'Complete Payment step first.' });
+            }
+            if (!appointment.consentSent) {
+                return res.status(400).json({ ok: false, message: 'Complete Consent Form step first.' });
+            }
+            appointment.reminderSent = true;
+        }
+
+        appointment.updatedAt = new Date().toISOString();
+        await appointment.save();
+        return res.json({ ok: true, appointment, message: 'Appointment step saved.' });
+    }
 
     const status = clean(req.body?.status, 30);
     if (!['new', 'accepted', 'completed', 'cancelled'].includes(status)) {
@@ -805,6 +886,7 @@ app.patch('/api/admin/appointments/:id/payment', admin, async (req, res) => {
     if (!['cash', 'upi'].includes(method)) return res.status(400).json({ ok: false, message: 'Select Cash or UPI.' });
 
     appointment.payment = { status: 'paid', amount, method, paidAt: new Date().toISOString() };
+    if (/online/i.test(appointment.mode || '')) appointment.paymentDone = true;
     appointment.updatedAt = new Date().toISOString();
     await appointment.save();
     res.json({ ok: true, appointment, message: 'Payment marked as paid.' });
@@ -832,7 +914,7 @@ const i18n = {
         feeText: `💵 *Fees & Consultation Timings*\n\n👨‍⚕️ *Doctor:* Dr. P. N. Singh (Neuropsychiatrist)\n\n🏥 *In-clinic — ₹400*\n• Saturday: 3:00 PM – 8:00 PM\n• Sunday: 11:00 AM – 7:00 PM\n• Mon–Fri: Closed\n\n💻 *Online — ₹500*\n• Mon, Tue, Thu, Fri: 3:00 PM – 8:00 PM\n• Wed, Sat, Sun: 11:00 AM – 8:00 PM\n\n🚨 *24x7 Emergency (Priority)*\n• In-clinic Emergency: ₹600\n• Online Emergency: ₹700\n\n⏰ _Note: Slot booking closes 30 mins before slot start._`,
         askName: `📅 *WhatsApp Appointment Booking*\n\nLet's get you scheduled! First, please reply with your *Full Name*:`,
         askMode: (name) => `Thank you, *${name}*! Please choose your consultation mode (reply *1*, *2*, *3*, or *4*):\n\n1️⃣ *In-clinic* — ₹400\n2️⃣ *Online* — ₹500\n3️⃣ *In-clinic Emergency (24x7)* — ₹600\n4️⃣ *Online Emergency (24x7)* — ₹700`,
-        askDate: (mode) => `Got it (*${mode}*). 📅\n\nPlease enter the date you want to book (e.g., *25/11/2026*, *Today*, or *Tomorrow*):`,
+        askDate: (mode) => `Got it (*${mode}*). 📅\n\nRegular appointments are available from *tomorrow onward* because the daily schedule closes the night before. Please enter a date from tomorrow onward (e.g., *Tomorrow* or *DD/MM/YYYY*). For a same-day consultation, choose an Emergency mode.`,
         askTime: (slots) => `⏰ Please choose an available time slot (reply with the *number* or *time*):\n\n${slots.map((s, idx) => `${idx + 1}. *${s}*`).join('\n')}`,
         askConcern: `Almost done! Do you have any specific health concern or symptoms to share?\n\n*(Type your concern or simply type *Skip* to bypass)*`,
         confirm: (appt) => `✅ *Appointment Request Submitted Successfully!*\n\n• *Date:* ${formatDate(appt.date)}\n• *Time:* ${appt.time}\n• *Mode:* ${appt.mode}\n• *Fee:* ₹${appt.fee}\n\n${appt.isEmergency ? '🚨 *Priority Care:* Dr. P. N. Singh will contact you within *1 hour or as soon as possible*.' : 'The clinic will confirm your appointment shortly. You will receive your confirmed patient token number here soon!'}\n\n💬 *Direct Clinic WhatsApp:* If you need urgent assistance or don't hear back, message the clinic directly here: https://wa.me/918765904948`
@@ -846,7 +928,7 @@ const i18n = {
         feeText: `💵 *फीस और परामर्श का समय*\n\n👨‍⚕️ *डॉक्टर:* डॉ. पी. एन. सिंह (न्यूरोसाइकियाट्रिस्ट)\n\n🏥 *क्लीनिक — ₹400*\n• शनिवार: दोपहर 3:00 – रात 8:00 बजे\n• रविवार: सुबह 11:00 – शाम 7:00 बजे\n• सोम–शुक्र: बंद\n\n💻 *ऑनलाइन — ₹500*\n• सोम, मंगल, गुरु, शुक्र: दोपहर 3:00 – रात 8:00 बजे\n• बुध, शनि, रवि: सुबह 11:00 – रात 8:00 बजे\n\n🚨 *24x7 इमरजेंसी (प्राथमिकता)*\n• क्लीनिक इमरजेंसी: ₹600\n• ऑनलाइन इमरजेंसी: ₹700\n\n⏰ _नोट: स्लॉट शुरू होने से 30 मिनट पहले बुकिंग बंद हो जाती है।_`,
         askName: `📅 *व्हाट्सएप अपॉइंटमेंट बुकिंग*\n\nचलिए आपका अपॉइंटमेंट तय करते हैं! सबसे पहले, कृपया अपना *पूरा नाम* लिखकर भेजें:`,
         askMode: (name) => `धन्यवाद, *${name}*! कृपया परामर्श का माध्यम चुनें (*1*, *2*, *3*, या *4* लिखकर भेजें):\n\n1️⃣ *क्लीनिक* — ₹400\n2️⃣ *ऑनलाइन* — ₹500\n3️⃣ *क्लीनिक इमरजेंसी (24x7)* — ₹600\n4️⃣ *ऑनलाइन इमरजेंसी (24x7)* — ₹700`,
-        askDate: (mode) => `समझ गया (*${mode}*)। 📅\n\nकृपया वह तारीख दर्ज करें जिस दिन आप अपॉइंटमेंट बुक करना चाहते हैं (जैसे *25/11/2026*, *आज*, या *कल*):`,
+        askDate: (mode) => `समझ गया (*${mode}*)। 📅\n\nनियमित अपॉइंटमेंट *कल या उसके बाद* के लिए उपलब्ध हैं, क्योंकि रोज़ का शेड्यूल पिछली रात बंद हो जाता है। कृपया कल या उसके बाद की तारीख दर्ज करें (जैसे *कल* या *DD/MM/YYYY*)। आज ही परामर्श के लिए Emergency विकल्प चुनें।`,
         askTime: (slots) => `⏰ कृपया उपलब्ध समय चुनें (*नंबर* या *समय* लिखकर भेजें):\n\n${slots.map((s, idx) => `${idx + 1}. *${s}*`).join('\n')}`,
         askConcern: `लगभग पूरा हो गया! क्या आपको अपनी किसी समस्या के बारे में बताना है?\n\n*(अपनी समस्या लिखें या इसे छोड़ने के लिए *Skip* लिखें)*`,
         confirm: (appt) => `✅ *अपॉइंटमेंट का अनुरोध सफलतापूर्वक हो गया!*\n\n• *तारीख:* ${formatDate(appt.date)}\n• *समय:* ${appt.time}\n• *माध्यम:* ${appt.mode}\n• *शुल्क:* ₹${appt.fee}\n\n${appt.isEmergency ? '🚨 *प्राथमिकता:* डॉ. पी. एन. सिंह आपसे *1 घंटे के अंदर या जितनी जल्दी हो सके* संपर्क करेंगे।' : 'क्लीनिक जल्द ही आपके अपॉइंटमेंट की पुष्टि करेगा और आपको यहाँ टोकन नंबर भेज दिया जाएगा!'}\n\n💬 *क्लीनिक का सीधा WhatsApp:* अगर आपको तुरंत बात करनी हो या कोई सहायता चाहिए, तो सीधे क्लीनिक के WhatsApp पर मैसेज करें: https://wa.me/918765904948`
@@ -988,10 +1070,15 @@ app.post('/webhook', async (req, res) => {
                                 const parsedDate = normalizeDate(userText);
                                 const currToday = todayString();
 
-                                if (!parsedDate || parsedDate < currToday) {
+                                const { isEmergency } = getBookingMeta(session.data.mode);
+                                if (!parsedDate || parsedDate < currToday || (!isEmergency && parsedDate <= currToday)) {
                                     const errPrompt = lang === 'hi'
-                                        ? `❌ जो तारीख आप डाल रहे हैं वो गलत है या फिर वो डेट बीत चुका है। कृपया कोई दूसरी वैध तारीख दर्ज करें:`
-                                        : `❌ The date you entered is invalid or has already passed. Please enter another valid date:`;
+                                        ? (!isEmergency && parsedDate === currToday
+                                            ? `नियमित अपॉइंटमेंट के लिए कृपया कल या उसके बाद की तारीख चुनें। आज ही परामर्श के लिए Emergency विकल्प चुनें:`
+                                            : `❌ तारीख गलत है या बीत चुकी है। कृपया कल या उसके बाद की कोई वैध तारीख दर्ज करें:`)
+                                        : (!isEmergency && parsedDate === currToday
+                                            ? `Regular appointments must be booked for tomorrow or later. For a same-day consultation, choose an Emergency mode:`
+                                            : `❌ The date is invalid or has passed. Please enter a valid date from tomorrow onward:`);
                                     await sendWhatsAppText(senderPhone, errPrompt);
                                     return res.status(200).send('EVENT_RECEIVED');
                                 }
@@ -1060,6 +1147,14 @@ app.post('/webhook', async (req, res) => {
                             else if (session.step === 'awaiting_concern') {
                                 const rawConcern = clean(userText, 500);
                                 session.data.concern = (rawConcern.toLowerCase() === 'none' || rawConcern.toLowerCase() === 'skip') ? '' : rawConcern;
+
+                                const { isEmergency: isEmergencyBooking } = getBookingMeta(session.data.mode, session.data.time);
+                                if (!isEmergencyBooking && session.data.date <= todayString()) {
+                                    session.step = 'awaiting_date';
+                                    await session.save();
+                                    await sendWhatsAppText(senderPhone, i18n[lang].askDate(session.data.mode));
+                                    return res.status(200).send('EVENT_RECEIVED');
+                                }
 
                                 // SECOND SAFETY CHECK (Before saving to DB)
                                 const finalCheckAppt = await findActiveAppointmentByPhone(senderPhone);
